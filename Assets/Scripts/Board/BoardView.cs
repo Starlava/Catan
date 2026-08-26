@@ -13,6 +13,7 @@ namespace Catan.Board
     {
         private CatanConfig _cfg;
         private Transform _root;
+        private Transform _robber;
 
         public void Initialize(CatanConfig config) => _cfg = config;
 
@@ -33,6 +34,14 @@ namespace Catan.Board
         {
             if (_root != null) Destroy(_root.gameObject);
             _root = null;
+            _robber = null;
+        }
+
+        /// <summary>Reposition the robber piece onto the given tile (called when a 7 sends it there).</summary>
+        public void MoveRobber(HexTile tile)
+        {
+            if (_robber == null) return;
+            _robber.position = tile.Coord.ToWorld(_cfg.HexSize) + Vector3.up * _cfg.PieceElevation;
         }
 
         private void CreateTile(HexTile tile)
@@ -52,7 +61,7 @@ namespace Catan.Board
             if (tile.HasRobber)
             {
                 if (_cfg.RobberPrefab != null)
-                    Instantiate(_cfg.RobberPrefab, top, Quaternion.identity, _root);
+                    _robber = Instantiate(_cfg.RobberPrefab, top, Quaternion.identity, _root).transform;
             }
             else if (_cfg.NumberTokenPrefab != null)
             {

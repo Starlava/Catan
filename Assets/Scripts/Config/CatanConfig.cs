@@ -43,6 +43,8 @@ namespace Catan.Config
         public GameObject CityPrefab;
         [Tooltip("Long axis along local +Z; tinted to the owning player.")]
         public GameObject RoadPrefab;
+        [Tooltip("Clickable marker on each hex when moving the robber. Needs a collider. Optional — falls back to the vertex marker.")]
+        public GameObject HexMarkerPrefab;
 
         [Header("UI")]
         [Tooltip("A Canvas prefab whose root has a GameUI component with its references wired.")]

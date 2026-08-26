@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Catan.Game
 {
     /// <summary>
-    /// Owns the overall game state: the player list, the generated board + graph, the initial-placement
-    /// phase, and whose turn it is once placement is done.
+    /// Owns the overall game state: players, the generated board + graph, the initial-placement phase,
+    /// and — once placement is done — the main-play turn loop (dice, production, robber).
     /// </summary>
     public class GameManager : MonoBehaviour
     {
@@ -23,16 +23,21 @@ namespace Catan.Game
         public BoardData Board { get; private set; }
         public BoardGraph Graph { get; private set; }
         public SetupController Setup { get; private set; }
-        public Player CurrentPlayer => _players.Count > 0 ? _players[_currentIndex] : null;
-        public int TurnNumber { get; private set; }
+        public TurnController Turn { get; private set; }
+
+        public Player CurrentPlayer =>
+            Turn != null ? _players[Turn.CurrentPlayerId] : (_players.Count > 0 ? _players[0] : null);
+        public int TurnNumber => Turn?.RoundNumber ?? 1;
 
         /// <summary>Fired after a new board + graph are created.</summary>
         public event Action GameStarted;
-        /// <summary>Fired whenever the active player changes, and once when initial placement completes.</summary>
-        public event Action TurnChanged;
+        /// <summary>Fired whenever anything the UI/interaction cares about changes (setup or turn state).</summary>
+        public event Action StateChanged;
+        /// <summary>Human-readable log lines from the turn loop.</summary>
+        public event Action<string> Message;
 
         private readonly List<Player> _players = new();
-        private int _currentIndex;
+        private readonly System.Random _rng = new();
 
         public void StartGame(int playerCount, int? seed = null)
         {
@@ -46,8 +51,7 @@ namespace Catan.Game
 
             Board = BoardGenerator.Generate(seed);
             Graph = BoardGraph.Build(Board, HexSize);
-            _currentIndex = 0;
-            TurnNumber = 1;
+            Turn = null;
 
             Debug.Log($"[Catan] New game: {playerCount} players, {Board.Tiles.Count} hexes, " +
                       $"{Board.Harbors.Count} harbors, {Graph.Vertices.Count} vertices, {Graph.Edges.Count} edges.");
@@ -61,18 +65,24 @@ namespace Catan.Game
 
         private void OnSetupChanged()
         {
-            // When placement finishes, kick off normal play so the turn HUD takes over.
-            if (Setup.Complete) TurnChanged?.Invoke();
+            if (Setup.Complete && Turn == null)
+            {
+                Turn = new TurnController(_players, Board, Graph, _rng);
+                Turn.Changed += () => StateChanged?.Invoke();
+                Turn.Message += m => { Debug.Log("[Catan] " + m); Message?.Invoke(m); };
+                Turn.Begin();
+            }
+            StateChanged?.Invoke();
         }
+
+        public void RollDice() => Turn?.Roll();
+
+        public bool MoveRobber(HexTile tile) => Turn != null && Turn.MoveRobber(tile);
 
         public void EndTurn()
         {
-            if (_players.Count == 0) return;
-            if (Setup != null && !Setup.Complete) return; // no free turns during initial placement
-
-            _currentIndex = (_currentIndex + 1) % _players.Count;
-            if (_currentIndex == 0) TurnNumber++;
-            TurnChanged?.Invoke();
+            if (Setup == null || !Setup.Complete) return; // no free turns during initial placement
+            Turn?.EndTurn();
         }
     }
 }

@@ -13,4 +13,10 @@ namespace Catan.Board
     {
         public Edge Edge;
     }
+
+    /// <summary>Tag component placed on a spawned hex marker (robber targeting) so a raycast can find its tile.</summary>
+    public class HexMarker : MonoBehaviour
+    {
+        public HexTile Tile;
+    }
 }

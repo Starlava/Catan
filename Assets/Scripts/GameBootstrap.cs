@@ -60,7 +60,7 @@ namespace Catan
             boardView.Initialize(cfg);
 
             var interaction = gameObject.AddComponent<BoardInteraction>();
-            interaction.Initialize(cfg, game);
+            interaction.Initialize(cfg, game, boardView);
 
             if (cfg.UiPrefab == null)
             {

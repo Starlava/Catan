@@ -7,26 +7,28 @@ using UnityEngine.InputSystem;
 namespace Catan.Board
 {
     /// <summary>
-    /// Spawns clickable corner/edge markers, shows only the currently-legal spots, and on click places
-    /// the player's settlement or road via the <see cref="SetupController"/>, spawning the tinted piece.
+    /// Spawns clickable corner/edge/hex markers, shows only the currently-legal ones, and on click
+    /// drives the game: placing settlements/roads during setup, or moving the robber after a 7.
     /// </summary>
     public class BoardInteraction : MonoBehaviour
     {
         private CatanConfig _cfg;
         private GameManager _game;
+        private BoardView _boardView;
 
         private Transform _root;
         private readonly List<VertexMarker> _vertexMarkers = new();
         private readonly List<EdgeMarker> _edgeMarkers = new();
+        private readonly List<HexMarker> _hexMarkers = new();
         private Camera _camera;
 
-        public void Initialize(CatanConfig cfg, GameManager game)
+        public void Initialize(CatanConfig cfg, GameManager game, BoardView boardView)
         {
             _cfg = cfg;
             _game = game;
+            _boardView = boardView;
         }
 
-        /// <summary>Build the markers for the current graph and start reacting to placement changes.</summary>
         public void Build()
         {
             Clear();
@@ -39,9 +41,8 @@ namespace Catan.Board
             {
                 if (_cfg.VertexMarkerPrefab == null) break;
                 var go = Instantiate(_cfg.VertexMarkerPrefab, v.WorldPos + Vector3.up * elev, Quaternion.identity, _root);
-                var m = go.GetComponent<VertexMarker>() ?? go.AddComponent<VertexMarker>();
-                m.Vertex = v;
-                _vertexMarkers.Add(m);
+                (go.GetComponent<VertexMarker>() ?? go.AddComponent<VertexMarker>()).Vertex = v;
+                _vertexMarkers.Add(go.GetComponent<VertexMarker>());
             }
 
             foreach (var e in _game.Graph.Edges)
@@ -49,20 +50,30 @@ namespace Catan.Board
                 if (_cfg.EdgeMarkerPrefab == null) break;
                 var rot = Quaternion.LookRotation(e.B.WorldPos - e.A.WorldPos, Vector3.up);
                 var go = Instantiate(_cfg.EdgeMarkerPrefab, e.WorldPos + Vector3.up * elev, rot, _root);
-                var m = go.GetComponent<EdgeMarker>() ?? go.AddComponent<EdgeMarker>();
-                m.Edge = e;
-                _edgeMarkers.Add(m);
+                (go.GetComponent<EdgeMarker>() ?? go.AddComponent<EdgeMarker>()).Edge = e;
+                _edgeMarkers.Add(go.GetComponent<EdgeMarker>());
             }
 
-            _game.Setup.Changed += RefreshMarkers;
+            var hexMarkerPrefab = _cfg.HexMarkerPrefab != null ? _cfg.HexMarkerPrefab : _cfg.VertexMarkerPrefab;
+            foreach (var tile in _game.Board.Tiles)
+            {
+                if (hexMarkerPrefab == null) break;
+                var pos = tile.Coord.ToWorld(_cfg.HexSize) + Vector3.up * elev;
+                var go = Instantiate(hexMarkerPrefab, pos, Quaternion.identity, _root);
+                (go.GetComponent<HexMarker>() ?? go.AddComponent<HexMarker>()).Tile = tile;
+                _hexMarkers.Add(go.GetComponent<HexMarker>());
+            }
+
+            _game.StateChanged += RefreshMarkers;
             RefreshMarkers();
         }
 
         public void Clear()
         {
-            if (_game != null && _game.Setup != null) _game.Setup.Changed -= RefreshMarkers;
+            if (_game != null) _game.StateChanged -= RefreshMarkers;
             _vertexMarkers.Clear();
             _edgeMarkers.Clear();
+            _hexMarkers.Clear();
             if (_root != null) Destroy(_root.gameObject);
             _root = null;
         }
@@ -70,13 +81,18 @@ namespace Catan.Board
         private void RefreshMarkers()
         {
             var setup = _game.Setup;
-            foreach (var m in _vertexMarkers) m.gameObject.SetActive(setup.CanPlaceSettlement(m.Vertex));
-            foreach (var m in _edgeMarkers) m.gameObject.SetActive(setup.CanPlaceRoad(m.Edge));
+            bool inSetup = setup != null && !setup.Complete;
+            bool movingRobber = !inSetup && _game.Turn != null
+                                && _game.Turn.Phase == TurnController.TurnPhase.AwaitRobberMove;
+
+            foreach (var m in _vertexMarkers) m.gameObject.SetActive(inSetup && setup.CanPlaceSettlement(m.Vertex));
+            foreach (var m in _edgeMarkers) m.gameObject.SetActive(inSetup && setup.CanPlaceRoad(m.Edge));
+            foreach (var m in _hexMarkers) m.gameObject.SetActive(movingRobber && !m.Tile.HasRobber);
         }
 
         private void Update()
         {
-            if (_root == null || _game.Setup == null || _game.Setup.Complete) return;
+            if (_root == null) return;
             if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) return;
 
             if (_camera == null) _camera = Camera.main;
@@ -86,18 +102,23 @@ namespace Catan.Board
             if (!Physics.Raycast(ray, out var hit, 1000f)) return;
 
             var vm = hit.collider.GetComponentInParent<VertexMarker>();
-            if (vm != null && _game.Setup.TryPlaceSettlement(vm.Vertex))
+            if (vm != null && _game.Setup != null && _game.Setup.TryPlaceSettlement(vm.Vertex))
             {
                 SpawnPiece(_cfg.SettlementPrefab, vm.Vertex.WorldPos, Quaternion.identity, vm.Vertex.OwnerId);
                 return;
             }
 
             var em = hit.collider.GetComponentInParent<EdgeMarker>();
-            if (em != null && _game.Setup.TryPlaceRoad(em.Edge))
+            if (em != null && _game.Setup != null && _game.Setup.TryPlaceRoad(em.Edge))
             {
                 var rot = Quaternion.LookRotation(em.Edge.B.WorldPos - em.Edge.A.WorldPos, Vector3.up);
                 SpawnPiece(_cfg.RoadPrefab, em.Edge.WorldPos, rot, em.Edge.OwnerId);
+                return;
             }
+
+            var hm = hit.collider.GetComponentInParent<HexMarker>();
+            if (hm != null && _game.MoveRobber(hm.Tile))
+                _boardView.MoveRobber(hm.Tile);
         }
 
         private void SpawnPiece(GameObject prefab, Vector3 pos, Quaternion rot, int ownerId)
