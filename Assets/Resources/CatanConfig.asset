@@ -23,6 +23,11 @@ MonoBehaviour:
   NumberTokenPrefab: {fileID: 8245505982965591088, guid: 30f7f99a5f6a2d046813c0ad22c51fc2, type: 3}
   RobberPrefab: {fileID: 259946059259775671, guid: a3bb2e847e225fd4abfa2dc489b107f8, type: 3}
   HarborPrefab: {fileID: 2708330326277379053, guid: 1672829e4c4c19748b29c1cebaf8c37a, type: 3}
+  VertexMarkerPrefab: {fileID: 8374113685996719899, guid: 0599234dd4445af478aa3038c49520f6, type: 3}
+  EdgeMarkerPrefab: {fileID: 16256935147667923, guid: f28c152b3a040934184b81df7698af4f, type: 3}
+  SettlementPrefab: {fileID: 3078378737951354193, guid: 48d6211341929e944aed713f395d64d0, type: 3}
+  CityPrefab: {fileID: 0}
+  RoadPrefab: {fileID: 5130566317834101601, guid: 503e112e6a20567418c34cb012cb44d2, type: 3}
   UiPrefab: {fileID: 2966691041104007473, guid: e87870aa70821274f8c6591d1b17facb, type: 3}
   CameraHeight: 16
   CameraTilt: 50

@@ -54,9 +54,13 @@ namespace Catan
 
             var game = gameObject.AddComponent<GameManager>();
             game.PlayerColors = cfg.PlayerColors;
+            game.HexSize = cfg.HexSize;
 
             var boardView = gameObject.AddComponent<BoardView>();
             boardView.Initialize(cfg);
+
+            var interaction = gameObject.AddComponent<BoardInteraction>();
+            interaction.Initialize(cfg, game);
 
             if (cfg.UiPrefab == null)
             {
@@ -71,7 +75,7 @@ namespace Catan
                 Debug.LogError("[Catan] The UiPrefab's root needs a GameUI component.");
                 return;
             }
-            ui.Initialize(game, boardView);
+            ui.Initialize(game, boardView, interaction);
         }
 
         private void ConfigureCamera(CatanConfig cfg)

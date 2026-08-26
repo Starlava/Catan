@@ -33,6 +33,17 @@ namespace Catan.Config
         [Tooltip("Needs a HarborVisual component so its type can be set.")]
         public GameObject HarborPrefab;
 
+        [Header("Placement Prefabs")]
+        [Tooltip("Small clickable marker shown on each buildable corner. Needs a collider.")]
+        public GameObject VertexMarkerPrefab;
+        [Tooltip("Small clickable marker shown on each buildable edge. Needs a collider. Long axis along local +Z.")]
+        public GameObject EdgeMarkerPrefab;
+        [Tooltip("Tinted to the owning player when built.")]
+        public GameObject SettlementPrefab;
+        public GameObject CityPrefab;
+        [Tooltip("Long axis along local +Z; tinted to the owning player.")]
+        public GameObject RoadPrefab;
+
         [Header("UI")]
         [Tooltip("A Canvas prefab whose root has a GameUI component with its references wired.")]
         public GameObject UiPrefab;

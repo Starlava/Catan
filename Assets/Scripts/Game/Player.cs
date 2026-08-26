@@ -1,3 +1,5 @@
+using System.Linq;
+using Catan.Core;
 using UnityEngine;
 
 namespace Catan.Game
@@ -9,12 +11,23 @@ namespace Catan.Game
         public string Name;
         public Color Color;
 
+        /// <summary>Cards in hand, indexed by <see cref="ResourceType"/> (index 0 = None, unused).</summary>
+        public readonly int[] Resources = new int[6];
+
         public Player(int id, Color color)
         {
             Id = id;
             Color = color;
             Name = $"Player {id + 1}";
         }
+
+        public void AddResource(ResourceType type, int amount = 1)
+        {
+            if (type != ResourceType.None) Resources[(int)type] += amount;
+        }
+
+        public int ResourceCount(ResourceType type) => Resources[(int)type];
+        public int TotalCards => Resources.Sum();
 
         /// <summary>Distinct player colours (supports up to 6 for the future extension).</summary>
         public static readonly Color[] Palette =

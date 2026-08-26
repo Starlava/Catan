@@ -24,6 +24,14 @@ namespace Catan.Core
         Desert,   // nothing (robber starts here)
     }
 
+    /// <summary>What occupies a board corner.</summary>
+    public enum Building
+    {
+        None,
+        Settlement,
+        City,
+    }
+
     /// <summary>Harbor trade type. Generic == 3:1; the rest are 2:1 for that one resource.</summary>
     public enum HarborType
     {

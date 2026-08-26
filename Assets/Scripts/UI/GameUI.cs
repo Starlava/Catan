@@ -21,8 +21,10 @@ namespace Catan.UI
 
         [Header("In-game HUD")]
         public GameObject HudPanel;
-        [Tooltip("Shows e.g. \"Player 1's turn · Round 3\".")]
+        [Tooltip("Shows whose turn it is, or the current placement step during setup.")]
         public TMP_Text TurnLabel;
+        [Tooltip("A second line for instructions, e.g. \"place a settlement\". Optional.")]
+        public TMP_Text InstructionLabel;
         [Tooltip("Coloured to the current player.")]
         public Image TurnSwatch;
         public Button EndTurnButton;
@@ -30,23 +32,25 @@ namespace Catan.UI
 
         private GameManager _game;
         private BoardView _board;
+        private BoardInteraction _interaction;
 
-        public void Initialize(GameManager game, BoardView board)
+        public void Initialize(GameManager game, BoardView board, BoardInteraction interaction)
         {
             _game = game;
             _board = board;
+            _interaction = interaction;
 
             if (StartButton != null) StartButton.onClick.AddListener(OnStart);
             if (EndTurnButton != null) EndTurnButton.onClick.AddListener(() => _game.EndTurn());
             if (NewGameButton != null) NewGameButton.onClick.AddListener(OnNewGame);
 
-            _game.TurnChanged += RefreshHud;
+            _game.TurnChanged += Refresh;
             ShowSetup();
         }
 
         private void OnDestroy()
         {
-            if (_game != null) _game.TurnChanged -= RefreshHud;
+            if (_game != null) _game.TurnChanged -= Refresh;
         }
 
         private void OnStart()
@@ -57,14 +61,19 @@ namespace Catan.UI
 
             _game.StartGame(count);
             _board.Render(_game.Board);
+            _interaction.Build();
+
+            _game.Setup.Changed += Refresh;
 
             if (SetupPanel != null) SetupPanel.SetActive(false);
             if (HudPanel != null) HudPanel.SetActive(true);
-            RefreshHud();
+            Refresh();
         }
 
         private void OnNewGame()
         {
+            if (_game.Setup != null) _game.Setup.Changed -= Refresh;
+            _interaction.Clear();
             _board.Clear();
             ShowSetup();
         }
@@ -75,12 +84,35 @@ namespace Catan.UI
             if (HudPanel != null) HudPanel.SetActive(false);
         }
 
-        private void RefreshHud()
+        private void Refresh()
         {
-            var p = _game.CurrentPlayer;
-            if (p == null) return;
-            if (TurnLabel != null) TurnLabel.text = $"{p.Name}'s turn  ·  Round {_game.TurnNumber}";
-            if (TurnSwatch != null) TurnSwatch.color = p.Color;
+            var setup = _game.Setup;
+            bool placing = setup != null && !setup.Complete;
+
+            if (EndTurnButton != null) EndTurnButton.interactable = !placing;
+
+            Player p;
+            string instruction;
+            if (placing)
+            {
+                p = _game.Players[setup.CurrentPlayerId];
+                instruction = setup.Current == SetupController.Step.PlaceSettlement
+                    ? "place a settlement" : "place a road";
+                if (TurnLabel != null) TurnLabel.text = $"{p.Name} — initial placement";
+            }
+            else
+            {
+                p = _game.CurrentPlayer;
+                instruction = "";
+                if (TurnLabel != null && p != null) TurnLabel.text = $"{p.Name}'s turn  ·  Round {_game.TurnNumber}";
+            }
+
+            if (TurnSwatch != null && p != null) TurnSwatch.color = p.Color;
+            if (InstructionLabel != null)
+            {
+                InstructionLabel.gameObject.SetActive(instruction.Length > 0);
+                InstructionLabel.text = instruction;
+            }
         }
     }
 }
