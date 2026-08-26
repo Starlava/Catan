@@ -14,6 +14,11 @@ namespace Catan.Game
         public const int MinPlayers = 2;
         public const int MaxPlayers = 4; // base board supports up to 4 (5–6 needs the extension)
 
+        /// <summary>The single game manager for this session (hotseat). Lets loose integration glue find it.</summary>
+        public static GameManager Instance { get; private set; }
+
+        private void Awake() => Instance = this;
+
         /// <summary>Assigned by the bootstrap from CatanConfig; falls back to <see cref="Player.Palette"/>.</summary>
         public Color[] PlayerColors;
         /// <summary>World spacing of the board; used to place the graph's vertices/edges. Set by the bootstrap.</summary>

@@ -3219,7 +3219,7 @@ MonoBehaviour:
   selectedCard: {fileID: 0}
   hoveredCard: {fileID: 0}
   slotPrefab: {fileID: 3655645598659960977, guid: e99c361e7acdd41f0b904fef6be48fea, type: 3}
-  cardsToSpawn: 8
+  cardsToSpawn: 0
   cards: []
   tweenCardReturn: 1
 --- !u!114 &3331616550995246144
@@ -5477,6 +5477,7 @@ GameObject:
   - component: {fileID: 2623327014946177827}
   - component: {fileID: 8100743100292179222}
   - component: {fileID: 8346398398646695537}
+  - component: {fileID: 8346398398646695538}
   m_Layer: 5
   m_Name: Resource Card Group
   m_TagString: Untagged
@@ -7809,6 +7810,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5530196878506800760}
   m_CullTransparentMesh: 1
+--- !u!114 &8346398398646695538
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5530196878506800760}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 540c3d47816cfa642a017d606dc51d8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResourceHandBinder
+  holder: {fileID: 0}
 --- !u!222 &8370101053731034891
 CanvasRenderer:
   m_ObjectHideFlags: 0

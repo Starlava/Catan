@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 using Unity.Collections;
 using UnityEngine.UI;
 using Unity.VisualScripting;
+using Catan.Core;
 
 public class CardVisual : MonoBehaviour
 {
@@ -28,6 +29,16 @@ public class CardVisual : MonoBehaviour
     [SerializeField] private Transform shakeParent;
     [SerializeField] private Transform tiltParent;
     [SerializeField] private Image cardImage;
+    [Tooltip("Image that shows this card's resource art. Design this however you like on the visual prefab.")]
+    [SerializeField] private Image resourceImage;
+
+    /// <summary>Called by the Card to display its resource art.</summary>
+    public void SetResource(ResourceType type, Sprite sprite)
+    {
+        if (resourceImage == null) return;
+        resourceImage.sprite = sprite;
+        resourceImage.enabled = sprite != null;
+    }
 
     [Header("Follow Parameters")]
     [SerializeField] private float followSpeed = 30;

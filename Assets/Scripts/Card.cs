@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 using System.Collections.Generic;
 using System.Collections;
 using UnityEngine.UI;
+using Catan.Core;
 
 public class Card : MonoBehaviour, IDragHandler, IBeginDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler, IPointerUpHandler, IPointerDownHandler
 {
@@ -30,6 +31,18 @@ public class Card : MonoBehaviour, IDragHandler, IBeginDragHandler, IEndDragHand
     [Header("Visual")]
     [SerializeField] private GameObject cardVisualPrefab;
     [HideInInspector] public CardVisual cardVisual;
+
+    [Header("Resource")]
+    public ResourceType Resource;
+    private Sprite _resourceSprite;
+
+    /// <summary>Set which resource this card represents and the art to show for it.</summary>
+    public void SetResource(ResourceType type, Sprite sprite)
+    {
+        Resource = type;
+        _resourceSprite = sprite;
+        if (cardVisual != null) cardVisual.SetResource(type, sprite);
+    }
 
     [Header("States")]
     public bool isHovering;
@@ -56,6 +69,7 @@ public class Card : MonoBehaviour, IDragHandler, IBeginDragHandler, IEndDragHand
         visualHandler = FindObjectOfType<VisualCardsHandler>();
         cardVisual = Instantiate(cardVisualPrefab, visualHandler ? visualHandler.transform : canvas.transform).GetComponent<CardVisual>();
         cardVisual.Initialize(this);
+        cardVisual.SetResource(Resource, _resourceSprite); // apply any resource set before the visual existed
     }
 
     void Update()

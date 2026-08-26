@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using DG.Tweening;
 using System.Linq;
+using Catan.Core;
 
 public class HorizontalCardHolder : MonoBehaviour
 {
@@ -37,25 +38,51 @@ public class HorizontalCardHolder : MonoBehaviour
 
         foreach (Card card in cards)
         {
-            card.PointerEnterEvent.AddListener(CardPointerEnter);
-            card.PointerExitEvent.AddListener(CardPointerExit);
-            card.BeginDragEvent.AddListener(BeginDrag);
-            card.EndDragEvent.AddListener(EndDrag);
+            WireCard(card);
             card.name = cardCount.ToString();
             cardCount++;
         }
 
-        StartCoroutine(Frame());
+        StartCoroutine(UpdateIndicesNextFrame());
+    }
 
-        IEnumerator Frame()
+    private void WireCard(Card card)
+    {
+        card.PointerEnterEvent.AddListener(CardPointerEnter);
+        card.PointerExitEvent.AddListener(CardPointerExit);
+        card.BeginDragEvent.AddListener(BeginDrag);
+        card.EndDragEvent.AddListener(EndDrag);
+    }
+
+    private IEnumerator UpdateIndicesNextFrame()
+    {
+        yield return new WaitForSecondsRealtime(.1f);
+        for (int i = 0; i < cards.Count; i++)
+            if (cards[i] != null && cards[i].cardVisual != null)
+                cards[i].cardVisual.UpdateIndex(transform.childCount);
+    }
+
+    /// <summary>Rebuild the hand: one card per resource in the list, each showing its art.</summary>
+    public void Populate(IReadOnlyList<ResourceType> resources, Func<ResourceType, Sprite> spriteFor)
+    {
+        if (rect == null) rect = GetComponent<RectTransform>();
+
+        if (cards != null)
+            foreach (var c in cards)
+                if (c != null) Destroy(c.transform.parent.gameObject); // destroy the slot (and its card + visual)
+
+        cards = new List<Card>();
+        for (int i = 0; i < resources.Count; i++)
         {
-            yield return new WaitForSecondsRealtime(.1f);
-            for (int i = 0; i < cards.Count; i++)
-            {
-                if (cards[i].cardVisual != null)
-                    cards[i].cardVisual.UpdateIndex(transform.childCount);
-            }
+            var slot = Instantiate(slotPrefab, transform);
+            var card = slot.GetComponentInChildren<Card>();
+            WireCard(card);
+            card.name = i.ToString();
+            card.SetResource(resources[i], spriteFor != null ? spriteFor(resources[i]) : null);
+            cards.Add(card);
         }
+
+        StartCoroutine(UpdateIndicesNextFrame());
     }
 
     private void BeginDrag(Card card)

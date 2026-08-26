@@ -50,6 +50,13 @@ namespace Catan.Config
         [Tooltip("A Canvas prefab whose root has a GameUI component with its references wired.")]
         public GameObject UiPrefab;
 
+        [Header("Resource Card Art (shown on the hand cards)")]
+        public Sprite LumberSprite;
+        public Sprite WoolSprite;
+        public Sprite GrainSprite;
+        public Sprite BrickSprite;
+        public Sprite OreSprite;
+
         [Header("Camera")]
         public float CameraHeight = 16f;
         [Range(20f, 90f)] [Tooltip("90 = straight down; lower tilts the board toward you.")]
@@ -64,6 +71,16 @@ namespace Catan.Config
             new Color(0.20f, 0.45f, 0.85f),
             new Color(0.95f, 0.95f, 0.95f),
             new Color(0.95f, 0.60f, 0.15f),
+        };
+
+        public Sprite GetResourceSprite(ResourceType resource) => resource switch
+        {
+            ResourceType.Lumber => LumberSprite,
+            ResourceType.Wool => WoolSprite,
+            ResourceType.Grain => GrainSprite,
+            ResourceType.Brick => BrickSprite,
+            ResourceType.Ore => OreSprite,
+            _ => null,
         };
 
         public GameObject GetTerrainPrefab(TerrainType terrain) => terrain switch
