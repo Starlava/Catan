@@ -23,6 +23,9 @@ namespace Catan.Board
         public Hex AnchorHex;   // the land hex the harbor sits beside
         public int OutwardDir;  // direction index (0..5) of the sea edge it faces
         public HarborType Type;
+
+        /// <summary>The two coastal corners that grant this harbor's trade rate (filled by BoardGraph).</summary>
+        public readonly List<Vertex> Vertices = new();
     }
 
     /// <summary>The full generated board: 19 land hexes plus 9 harbors.</summary>

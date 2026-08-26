@@ -81,5 +81,16 @@ namespace Catan.Core
         /// <summary>Short label shown on the harbor marker, e.g. "3:1" or "2:1 Ore".</summary>
         public static string Label(this HarborType h) =>
             h == HarborType.Generic ? "3:1" : $"2:1\n{h}";
+
+        /// <summary>The specific resource a 2:1 harbor trades, or None for a generic 3:1 harbor.</summary>
+        public static ResourceType Resource(this HarborType h) => h switch
+        {
+            HarborType.Lumber => ResourceType.Lumber,
+            HarborType.Wool => ResourceType.Wool,
+            HarborType.Grain => ResourceType.Grain,
+            HarborType.Brick => ResourceType.Brick,
+            HarborType.Ore => ResourceType.Ore,
+            _ => ResourceType.None,
+        };
     }
 }

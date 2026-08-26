@@ -26,7 +26,7 @@ MonoBehaviour:
   VertexMarkerPrefab: {fileID: 8374113685996719899, guid: 0599234dd4445af478aa3038c49520f6, type: 3}
   EdgeMarkerPrefab: {fileID: 16256935147667923, guid: f28c152b3a040934184b81df7698af4f, type: 3}
   SettlementPrefab: {fileID: 3078378737951354193, guid: 48d6211341929e944aed713f395d64d0, type: 3}
-  CityPrefab: {fileID: 0}
+  CityPrefab: {fileID: 2249295514895065402, guid: 789091b1cd54ef84ebce75f5047d62a8, type: 3}
   RoadPrefab: {fileID: 5130566317834101601, guid: 503e112e6a20567418c34cb012cb44d2, type: 3}
   HexMarkerPrefab: {fileID: 8374113685996719899, guid: 833633f86705b1141b55d03d3019a004, type: 3}
   UiPrefab: {fileID: 2966691041104007473, guid: e87870aa70821274f8c6591d1b17facb, type: 3}

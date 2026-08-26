@@ -81,6 +81,14 @@ namespace Catan.Board
                 for (int dir = 0; dir < 6; dir++)
                     graph.GetOrCreateEdge(tile.Coord, dir, board, hexSize, vertexByKey, edgeByKey);
 
+            // Link each harbor to the two coastal corners that grant its trade rate.
+            foreach (var harbor in board.Harbors)
+            {
+                var (cA, cB) = EdgeCorners[harbor.OutwardDir];
+                harbor.Vertices.Add(graph.GetOrCreateVertex(harbor.AnchorHex, cA, board, hexSize, vertexByKey));
+                harbor.Vertices.Add(graph.GetOrCreateVertex(harbor.AnchorHex, cB, board, hexSize, vertexByKey));
+            }
+
             // Pass 3: derive vertex-vertex adjacency and edge-edge adjacency from the shared vertices/edges.
             foreach (var e in graph.Edges)
             {

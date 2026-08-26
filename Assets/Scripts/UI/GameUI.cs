@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Catan.Board;
 using Catan.Core;
 using Catan.Game;
@@ -10,35 +11,44 @@ namespace Catan.UI
     /// <summary>
     /// Behaviour for the UI prefab. Build the Canvas however you like in the editor, then drag the
     /// pieces into these fields. Only behaviour lives here; layout and styling live in the prefab.
-    /// Optional fields can be left unassigned.
+    /// Every field except Start/Roll/EndTurn is optional — wire what you want.
     /// </summary>
     public class GameUI : MonoBehaviour
     {
         [Header("Setup screen")]
         public GameObject SetupPanel;
-        [Tooltip("TMP InputField (UI > Input Field - TextMeshPro).")]
         public TMP_InputField PlayerCountInput;
         public Button StartButton;
 
         [Header("In-game HUD")]
         public GameObject HudPanel;
-        [Tooltip("Whose turn / current placement step.")]
         public TMP_Text TurnLabel;
-        [Tooltip("Second line, e.g. \"roll the dice\". Optional.")]
         public TMP_Text InstructionLabel;
-        [Tooltip("Coloured to the current player.")]
         public Image TurnSwatch;
+        public TMP_Text PointsLabel;
 
         [Header("Turn controls")]
         public Button RollButton;
-        [Tooltip("Shows the last dice result. Optional.")]
         public TMP_Text DiceLabel;
-        [Tooltip("Shows the current player's resource cards. Optional.")]
         public TMP_Text HandLabel;
-        [Tooltip("Shows the latest event (roll/production/robber). Optional.")]
         public TMP_Text MessageLabel;
         public Button EndTurnButton;
         public Button NewGameButton;
+
+        [Header("Build (cost: Road L+B · Settlement L+B+W+G · City 2G+3O)")]
+        public Button BuildRoadButton;
+        public Button BuildSettlementButton;
+        public Button BuildCityButton;
+
+        [Header("Bank / harbor trade")]
+        public TMP_Dropdown GiveDropdown;
+        public TMP_Dropdown GetDropdown;
+        public Button TradeButton;
+        public TMP_Text TradeRateLabel;
+
+        private static readonly string[] ResourceNames = { "Wood", "Brick", "Wool", "Grain", "Ore" };
+        private static readonly ResourceType[] ResourceOrder =
+            { ResourceType.Lumber, ResourceType.Brick, ResourceType.Wool, ResourceType.Grain, ResourceType.Ore };
 
         private GameManager _game;
         private BoardView _board;
@@ -55,6 +65,15 @@ namespace Catan.UI
             if (EndTurnButton != null) EndTurnButton.onClick.AddListener(() => _game.EndTurn());
             if (NewGameButton != null) NewGameButton.onClick.AddListener(OnNewGame);
 
+            if (BuildRoadButton != null) BuildRoadButton.onClick.AddListener(() => SetBuild(TurnController.BuildMode.Road));
+            if (BuildSettlementButton != null) BuildSettlementButton.onClick.AddListener(() => SetBuild(TurnController.BuildMode.Settlement));
+            if (BuildCityButton != null) BuildCityButton.onClick.AddListener(() => SetBuild(TurnController.BuildMode.City));
+
+            PopulateResourceDropdown(GiveDropdown);
+            PopulateResourceDropdown(GetDropdown, 1);
+            if (GiveDropdown != null) GiveDropdown.onValueChanged.AddListener(_ => Refresh());
+            if (TradeButton != null) TradeButton.onClick.AddListener(OnTrade);
+
             _game.StateChanged += Refresh;
             _game.Message += OnMessage;
             ShowSetup();
@@ -65,6 +84,14 @@ namespace Catan.UI
             if (_game == null) return;
             _game.StateChanged -= Refresh;
             _game.Message -= OnMessage;
+        }
+
+        private void SetBuild(TurnController.BuildMode mode) => _game.Turn?.SetBuildMode(mode);
+
+        private void OnTrade()
+        {
+            if (_game.Turn == null || GiveDropdown == null || GetDropdown == null) return;
+            _game.Turn.TryBankTrade(ResourceOrder[GiveDropdown.value], ResourceOrder[GetDropdown.value]);
         }
 
         private void OnStart()
@@ -106,11 +133,15 @@ namespace Catan.UI
             var setup = _game.Setup;
             var turn = _game.Turn;
             bool placing = setup != null && !setup.Complete;
+            bool won = turn != null && turn.Winner >= 0;
+            bool endPhase = !placing && !won && turn != null && turn.Phase == TurnController.TurnPhase.AwaitEndTurn;
 
-            bool canRoll = !placing && turn != null && turn.Phase == TurnController.TurnPhase.AwaitRoll;
-            bool canEnd = !placing && turn != null && turn.Phase == TurnController.TurnPhase.AwaitEndTurn;
-            if (RollButton != null) RollButton.interactable = canRoll;
-            if (EndTurnButton != null) EndTurnButton.interactable = canEnd;
+            if (RollButton != null) RollButton.interactable = !placing && !won && turn != null && turn.Phase == TurnController.TurnPhase.AwaitRoll;
+            if (EndTurnButton != null) EndTurnButton.interactable = endPhase;
+            if (BuildRoadButton != null) BuildRoadButton.interactable = endPhase && turn.CanAffordRoad;
+            if (BuildSettlementButton != null) BuildSettlementButton.interactable = endPhase && turn.CanAffordSettlement;
+            if (BuildCityButton != null) BuildCityButton.interactable = endPhase && turn.CanAffordCity;
+            if (TradeButton != null) TradeButton.interactable = endPhase;
 
             Player p;
             string turnText, instruction;
@@ -118,8 +149,13 @@ namespace Catan.UI
             {
                 p = _game.Players[setup.CurrentPlayerId];
                 turnText = $"{p.Name} — initial placement";
-                instruction = setup.Current == SetupController.Step.PlaceSettlement
-                    ? "place a settlement" : "place a road";
+                instruction = setup.Current == SetupController.Step.PlaceSettlement ? "place a settlement" : "place a road";
+            }
+            else if (won)
+            {
+                p = _game.Players[turn.Winner];
+                turnText = $"{p.Name} WINS!";
+                instruction = "";
             }
             else if (turn != null)
             {
@@ -129,7 +165,7 @@ namespace Catan.UI
                 {
                     TurnController.TurnPhase.AwaitRoll => "roll the dice",
                     TurnController.TurnPhase.AwaitRobberMove => "move the robber",
-                    _ => "end your turn",
+                    _ => BuildHint(turn.Build),
                 };
             }
             else
@@ -153,6 +189,26 @@ namespace Catan.UI
                     : "Dice: —";
 
             if (HandLabel != null && p != null) HandLabel.text = FormatHand(p);
+            if (PointsLabel != null && turn != null) PointsLabel.text = FormatPoints(turn);
+
+            if (TradeRateLabel != null && turn != null && GiveDropdown != null)
+                TradeRateLabel.text = $"{turn.BestTradeRate(turn.CurrentPlayerId, ResourceOrder[GiveDropdown.value])} : 1";
+        }
+
+        private static string BuildHint(TurnController.BuildMode mode) => mode switch
+        {
+            TurnController.BuildMode.Road => "click an edge to build a road",
+            TurnController.BuildMode.Settlement => "click a corner to build a settlement",
+            TurnController.BuildMode.City => "click a settlement to upgrade",
+            _ => "build, trade, or end turn",
+        };
+
+        private void PopulateResourceDropdown(TMP_Dropdown d, int defaultIndex = 0)
+        {
+            if (d == null) return;
+            d.ClearOptions();
+            d.AddOptions(new List<string>(ResourceNames));
+            d.value = defaultIndex;
         }
 
         private static string FormatHand(Player p) =>
@@ -161,5 +217,16 @@ namespace Catan.UI
             $"Wool {p.ResourceCount(ResourceType.Wool)}   " +
             $"Grain {p.ResourceCount(ResourceType.Grain)}   " +
             $"Ore {p.ResourceCount(ResourceType.Ore)}";
+
+        private string FormatPoints(TurnController turn)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < _game.Players.Count; i++)
+            {
+                if (i > 0) sb.Append("   ");
+                sb.Append($"{_game.Players[i].Name}: {turn.VictoryPoints(i)}");
+            }
+            return sb.ToString();
+        }
     }
 }
