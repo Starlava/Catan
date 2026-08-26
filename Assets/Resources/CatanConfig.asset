@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c7debbdc847e4442ac5ded87b722d00, type: 3}
+  m_Name: CatanConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Catan.Config.CatanConfig
+  HexSize: 1
+  PieceElevation: 0.22
+  ForestPrefab: {fileID: 553697123679813748, guid: d9f0777146593244285685c4948c558c, type: 3}
+  PasturePrefab: {fileID: 553697123679813748, guid: 845c8c5849cb5fb43a1eb5ca9ca749a6, type: 3}
+  FieldPrefab: {fileID: 553697123679813748, guid: cfc7887e0a486cd4ba6bc3888e1e825d, type: 3}
+  HillsPrefab: {fileID: 553697123679813748, guid: 68c443b08e26ec8499a10e08f8219eac, type: 3}
+  MountainsPrefab: {fileID: 553697123679813748, guid: 47396ccbad0ebc8448c1902e6e04dc34, type: 3}
+  DesertPrefab: {fileID: 553697123679813748, guid: f3dd100a77d41ef4483f077651402089, type: 3}
+  NumberTokenPrefab: {fileID: 8245505982965591088, guid: 30f7f99a5f6a2d046813c0ad22c51fc2, type: 3}
+  RobberPrefab: {fileID: 259946059259775671, guid: a3bb2e847e225fd4abfa2dc489b107f8, type: 3}
+  HarborPrefab: {fileID: 2708330326277379053, guid: 1672829e4c4c19748b29c1cebaf8c37a, type: 3}
+  UiPrefab: {fileID: 2966691041104007473, guid: e87870aa70821274f8c6591d1b17facb, type: 3}
+  CameraHeight: 16
+  CameraTilt: 50
+  CameraFieldOfView: 20
+  SeaColor: {r: 0.16, g: 0.38, b: 0.55, a: 1}
+  PlayerColors:
+  - {r: 0.85, g: 0.2, b: 0.2, a: 1}
+  - {r: 0.2, g: 0.45, b: 0.85, a: 1}
+  - {r: 0.95, g: 0.95, b: 0.95, a: 1}
+  - {r: 0.95, g: 0.6, b: 0.15, a: 1}
