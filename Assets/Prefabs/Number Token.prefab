@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 7516987740368514600}
   - component: {fileID: 4858196640013301044}
   - component: {fileID: 6191686644364312137}
-  m_Layer: 5
+  m_Layer: 6
   m_Name: Label
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -61,7 +61,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 9
   m_TargetDisplay: 0
 --- !u!114 &4858196640013301044
 MonoBehaviour:
@@ -114,7 +114,7 @@ GameObject:
   - component: {fileID: 5685222337110402875}
   - component: {fileID: 7084876905665226091}
   - component: {fileID: 5094432327848269287}
-  m_Layer: 5
+  m_Layer: 6
   m_Name: Label Text
   m_TagString: Untagged
   m_Icon: {fileID: 0}

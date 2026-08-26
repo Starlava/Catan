@@ -124,7 +124,7 @@ GameObject:
   - component: {fileID: 3986362260198345978}
   - component: {fileID: 905630708821924835}
   - component: {fileID: 9063739641802329841}
-  m_Layer: 5
+  m_Layer: 6
   m_Name: Label
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -276,7 +276,7 @@ GameObject:
   - component: {fileID: 8317463493693746912}
   - component: {fileID: 5940827154137671508}
   - component: {fileID: 4443726434004759262}
-  m_Layer: 5
+  m_Layer: 6
   m_Name: Label Text
   m_TagString: Untagged
   m_Icon: {fileID: 0}

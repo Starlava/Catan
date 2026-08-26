@@ -29,7 +29,7 @@ MonoBehaviour:
   CityPrefab: {fileID: 2249295514895065402, guid: 789091b1cd54ef84ebce75f5047d62a8, type: 3}
   RoadPrefab: {fileID: 5130566317834101601, guid: 503e112e6a20567418c34cb012cb44d2, type: 3}
   HexMarkerPrefab: {fileID: 8374113685996719899, guid: 833633f86705b1141b55d03d3019a004, type: 3}
-  UiPrefab: {fileID: 2966691041104007473, guid: e87870aa70821274f8c6591d1b17facb, type: 3}
+  UiPrefab: {fileID: 0}
   CameraHeight: 16
   CameraTilt: 50
   CameraFieldOfView: 20

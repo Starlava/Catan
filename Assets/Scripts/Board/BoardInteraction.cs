@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Catan.Config;
 using Catan.Game;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace Catan.Board
@@ -23,6 +24,9 @@ namespace Catan.Board
         private readonly List<HexMarker> _hexMarkers = new();
         private readonly Dictionary<Vertex, GameObject> _vertexPieces = new();
         private Camera _camera;
+
+        [Tooltip("Debug: log which UI element swallowed a board click (helps find stray Raycast Target graphics).")]
+        public bool LogPointerBlockers;
 
         public void Initialize(CatanConfig cfg, GameManager game, BoardView boardView)
         {
@@ -113,6 +117,13 @@ namespace Catan.Board
             if (_root == null) return;
             if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) return;
 
+            // Don't let clicks on UI (HUD buttons, cards, panels) fall through to the board.
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            {
+                if (LogPointerBlockers) LogBlockingUI();
+                return;
+            }
+
             if (_camera == null) _camera = Camera.main;
             if (_camera == null) return;
 
@@ -186,6 +197,21 @@ namespace Catan.Board
             if (ownerId >= 0 && ownerId < _game.Players.Count)
                 Tint(go, _game.Players[ownerId].Color);
             return go;
+        }
+
+        private static readonly List<RaycastResult> _uiHits = new();
+
+        /// <summary>Logs the UI elements under the pointer when a board click is swallowed by the UI.</summary>
+        private void LogBlockingUI()
+        {
+            if (EventSystem.current == null || Mouse.current == null) return;
+            var data = new PointerEventData(EventSystem.current) { position = Mouse.current.position.ReadValue() };
+            _uiHits.Clear();
+            EventSystem.current.RaycastAll(data, _uiHits);
+            if (_uiHits.Count == 0) return;
+            var sb = new System.Text.StringBuilder("[Catan] Board click blocked by UI (top-most first): ");
+            foreach (var h in _uiHits) sb.Append(h.gameObject.name).Append(" < ");
+            Debug.Log(sb.ToString());
         }
 
         private static readonly List<Renderer> _tmp = new();

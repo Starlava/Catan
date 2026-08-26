@@ -62,17 +62,13 @@ namespace Catan
             var interaction = gameObject.AddComponent<BoardInteraction>();
             interaction.Initialize(cfg, game, boardView);
 
-            if (cfg.UiPrefab == null)
-            {
-                Debug.LogError("[Catan] CatanConfig has no UiPrefab assigned.");
-                return;
-            }
-
-            var uiInstance = Instantiate(cfg.UiPrefab);
-            var ui = uiInstance.GetComponent<GameUI>();
+            // The UI (canvases + its overlay UI camera) lives in the scene so it can use URP camera
+            // stacking and reference scene cameras — things a prefab can't do. We just find and wire it.
+            var ui = FindFirstObjectByType<GameUI>(FindObjectsInactive.Include);
             if (ui == null)
             {
-                Debug.LogError("[Catan] The UiPrefab's root needs a GameUI component.");
+                Debug.LogError("[Catan] No GameUI found in the scene. Add your UI canvas (with a GameUI " +
+                               "component) and its UI camera to the scene.");
                 return;
             }
             ui.Initialize(game, boardView, interaction);
