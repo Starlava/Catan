@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Catan.Config.CatanConfig
   HexSize: 1
   PieceElevation: 0.22
+  MarkerElevation: 0.2
   ForestPrefab: {fileID: 553697123679813748, guid: d9f0777146593244285685c4948c558c, type: 3}
   PasturePrefab: {fileID: 553697123679813748, guid: 845c8c5849cb5fb43a1eb5ca9ca749a6, type: 3}
   FieldPrefab: {fileID: 553697123679813748, guid: cfc7887e0a486cd4ba6bc3888e1e825d, type: 3}
@@ -23,6 +24,11 @@ MonoBehaviour:
   NumberTokenPrefab: {fileID: 8245505982965591088, guid: 30f7f99a5f6a2d046813c0ad22c51fc2, type: 3}
   RobberPrefab: {fileID: 259946059259775671, guid: a3bb2e847e225fd4abfa2dc489b107f8, type: 3}
   HarborPrefab: {fileID: 2708330326277379053, guid: 1672829e4c4c19748b29c1cebaf8c37a, type: 3}
+  KnightsExpansion: 1
+  KnightPrefab: {fileID: 259946059259775671, guid: 42ccb5ce9c6629b47a7b0a6aa8512abd, type: 3}
+  OutpostPrefab: {fileID: 2249295514895065402, guid: 148bbeb290a634a40976c50dd5b5c800, type: 3}
+  BakeryPrefab: {fileID: 2249295514895065402, guid: cbf838a8055bac84e8030f4a99bd2744, type: 3}
+  BlacksmithPrefab: {fileID: 2249295514895065402, guid: 63b9c04171164f145b890eec3599496d, type: 3}
   VertexMarkerPrefab: {fileID: 8374113685996719899, guid: 0599234dd4445af478aa3038c49520f6, type: 3}
   EdgeMarkerPrefab: {fileID: 16256935147667923, guid: f28c152b3a040934184b81df7698af4f, type: 3}
   SettlementPrefab: {fileID: 3078378737951354193, guid: 48d6211341929e944aed713f395d64d0, type: 3}

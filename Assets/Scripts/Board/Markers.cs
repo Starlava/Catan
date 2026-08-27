@@ -19,4 +19,10 @@ namespace Catan.Board
     {
         public HexTile Tile;
     }
+
+    /// <summary>Tag component placed on a spawned knight token so a raycast can select it for movement.</summary>
+    public class KnightMarker : MonoBehaviour
+    {
+        public Catan.Game.Knight Knight;
+    }
 }

@@ -33,6 +33,8 @@ namespace Catan.Game
         public readonly List<DevCard> DevCards = new();
         /// <summary>Knights played over the game — drives Largest Army.</summary>
         public int KnightsPlayed;
+        /// <summary>Bread (knights expansion): upkeep-only currency; can't build or buy dev cards with it.</summary>
+        public int Bread;
 
         public int VictoryPointCards => DevCards.Count(c => c.Type == DevCardType.VictoryPoint);
 

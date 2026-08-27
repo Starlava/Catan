@@ -55,6 +55,7 @@ namespace Catan
             var game = gameObject.AddComponent<GameManager>();
             game.PlayerColors = cfg.PlayerColors;
             game.HexSize = cfg.HexSize;
+            game.KnightsExpansion = cfg.KnightsExpansion;
 
             var boardView = gameObject.AddComponent<BoardView>();
             boardView.Initialize(cfg);

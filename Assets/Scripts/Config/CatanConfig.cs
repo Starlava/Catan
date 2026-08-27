@@ -17,6 +17,8 @@ namespace Catan.Config
         public float HexSize = 1f;
         [Tooltip("Height above the tile top where tokens / robber / harbors sit.")]
         public float PieceElevation = 0.22f;
+        [Tooltip("Height for the clickable placement markers. Raise it if markers hide behind tall pieces.")]
+        public float MarkerElevation = 0.2f;
 
         [Header("Terrain Prefabs (one per terrain type)")]
         public GameObject ForestPrefab;
@@ -32,6 +34,16 @@ namespace Catan.Config
         public GameObject RobberPrefab;
         [Tooltip("Needs a HarborVisual component so its type can be set.")]
         public GameObject HarborPrefab;
+
+        [Header("Knights Expansion (optional)")]
+        [Tooltip("Enable the knight-military expansion layer. Off = base game exactly as before.")]
+        public bool KnightsExpansion;
+        [Tooltip("Token for a garrisoned knight; tinted to the owner.")]
+        public GameObject KnightPrefab;
+        [Tooltip("Specialization building pieces (fall back to the settlement piece if unassigned).")]
+        public GameObject OutpostPrefab;
+        public GameObject BakeryPrefab;
+        public GameObject BlacksmithPrefab;
 
         [Header("Placement Prefabs")]
         [Tooltip("Small clickable marker shown on each buildable corner. Needs a collider.")]
@@ -98,6 +110,16 @@ namespace Catan.Config
             DevCardType.YearOfPlenty => YearOfPlentySprite,
             DevCardType.Monopoly => MonopolySprite,
             _ => null,
+        };
+
+        /// <summary>The prefab for a building type, falling back to the settlement piece.</summary>
+        public GameObject BuildingPrefab(Building building) => building switch
+        {
+            Building.City => CityPrefab != null ? CityPrefab : SettlementPrefab,
+            Building.Outpost => OutpostPrefab != null ? OutpostPrefab : SettlementPrefab,
+            Building.Bakery => BakeryPrefab != null ? BakeryPrefab : SettlementPrefab,
+            Building.Blacksmith => BlacksmithPrefab != null ? BlacksmithPrefab : SettlementPrefab,
+            _ => SettlementPrefab,
         };
 
         public GameObject GetTerrainPrefab(TerrainType terrain) => terrain switch

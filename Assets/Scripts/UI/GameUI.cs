@@ -57,6 +57,18 @@ namespace Catan.UI
         public Button DevConfirmButton;
         public Button DevCancelButton;
 
+        [Header("Knights expansion")]
+        [Tooltip("Only usable when the expansion is on; recruits a knight (1 brick + 1 wool) onto your settlement/city.")]
+        public Button RecruitKnightButton;
+        [Tooltip("Specializations (cost like a city): upgrade a settlement instead of building a city.")]
+        public Button BuildOutpostButton;
+        public Button BuildBakeryButton;
+        public Button BuildBlacksmithButton;
+        [Tooltip("Bakery: convert 1 wheat -> 2 bread (once per turn).")]
+        public Button BakeryConvertButton;
+        [Tooltip("Blacksmith: arm a stationed knight to strength 2 for 1 ore.")]
+        public Button ArmKnightButton;
+
         private static readonly string[] ResourceNames = { "Wood", "Brick", "Wool", "Grain", "Ore" };
         private static readonly ResourceType[] ResourceOrder =
             { ResourceType.Lumber, ResourceType.Brick, ResourceType.Wool, ResourceType.Grain, ResourceType.Ore };
@@ -90,6 +102,13 @@ namespace Catan.UI
             PopulateResourceDropdown(DevPickB, 1);
             if (DevConfirmButton != null) DevConfirmButton.onClick.AddListener(OnDevConfirm);
             if (DevCancelButton != null) DevCancelButton.onClick.AddListener(() => _game.Turn?.CancelDevChoice());
+
+            if (RecruitKnightButton != null) RecruitKnightButton.onClick.AddListener(() => SetBuild(TurnController.BuildMode.RecruitKnight));
+            if (BuildOutpostButton != null) BuildOutpostButton.onClick.AddListener(() => SetBuild(TurnController.BuildMode.Outpost));
+            if (BuildBakeryButton != null) BuildBakeryButton.onClick.AddListener(() => SetBuild(TurnController.BuildMode.Bakery));
+            if (BuildBlacksmithButton != null) BuildBlacksmithButton.onClick.AddListener(() => SetBuild(TurnController.BuildMode.Blacksmith));
+            if (BakeryConvertButton != null) BakeryConvertButton.onClick.AddListener(() => _game.Turn?.TryUseBakery());
+            if (ArmKnightButton != null) ArmKnightButton.onClick.AddListener(() => _game.Turn?.TryArmKnight());
 
             _game.StateChanged += Refresh;
             _game.Message += OnMessage;
@@ -170,6 +189,13 @@ namespace Catan.UI
             if (BuildCityButton != null) BuildCityButton.interactable = endPhase && turn.CanAffordCity;
             if (TradeButton != null) TradeButton.interactable = endPhase;
             if (BuyDevButton != null) BuyDevButton.interactable = endPhase && turn.CanBuyDevCard;
+            bool expansion = turn != null && turn.Knights != null;
+            if (RecruitKnightButton != null) RecruitKnightButton.interactable = endPhase && turn.CanAffordKnight;
+            if (BuildOutpostButton != null) BuildOutpostButton.interactable = endPhase && expansion && turn.CanAffordCity;
+            if (BuildBakeryButton != null) BuildBakeryButton.interactable = endPhase && expansion && turn.CanAffordCity;
+            if (BuildBlacksmithButton != null) BuildBlacksmithButton.interactable = endPhase && expansion && turn.CanAffordCity;
+            if (BakeryConvertButton != null) BakeryConvertButton.interactable = turn != null && turn.CanUseBakery;
+            if (ArmKnightButton != null) ArmKnightButton.interactable = turn != null && turn.CanArmKnight;
 
             // Monopoly / Year of Plenty resource picker.
             var pending = turn != null ? turn.PendingDevChoice : TurnController.DevChoice.None;
@@ -226,7 +252,7 @@ namespace Catan.UI
                     ? $"Dice: {turn.LastRoll}  ({turn.LastDie1}+{turn.LastDie2})"
                     : "Dice: —";
 
-            if (HandLabel != null && p != null) HandLabel.text = FormatHand(p);
+            if (HandLabel != null && p != null) HandLabel.text = FormatHand(p, _game.KnightsExpansion);
             if (PointsLabel != null && turn != null) PointsLabel.text = FormatPoints(turn);
 
             if (TradeRateLabel != null && turn != null && GiveDropdown != null)
@@ -238,6 +264,10 @@ namespace Catan.UI
             TurnController.BuildMode.Road => "click an edge to build a road",
             TurnController.BuildMode.Settlement => "click a corner to build a settlement",
             TurnController.BuildMode.City => "click a settlement to upgrade",
+            TurnController.BuildMode.Outpost => "click your settlement to build an Outpost",
+            TurnController.BuildMode.Bakery => "click your settlement to build a Bakery",
+            TurnController.BuildMode.Blacksmith => "click your settlement to build a Blacksmith",
+            TurnController.BuildMode.RecruitKnight => "click your settlement/city to garrison a knight",
             _ => "build, trade, or end turn",
         };
 
@@ -249,12 +279,17 @@ namespace Catan.UI
             d.value = defaultIndex;
         }
 
-        private static string FormatHand(Player p) =>
-            $"Wood {p.ResourceCount(ResourceType.Lumber)}   " +
-            $"Brick {p.ResourceCount(ResourceType.Brick)}   " +
-            $"Wool {p.ResourceCount(ResourceType.Wool)}   " +
-            $"Grain {p.ResourceCount(ResourceType.Grain)}   " +
-            $"Ore {p.ResourceCount(ResourceType.Ore)}";
+        private static string FormatHand(Player p, bool showBread)
+        {
+            var hand =
+                $"Wood {p.ResourceCount(ResourceType.Lumber)}   " +
+                $"Brick {p.ResourceCount(ResourceType.Brick)}   " +
+                $"Wool {p.ResourceCount(ResourceType.Wool)}   " +
+                $"Grain {p.ResourceCount(ResourceType.Grain)}   " +
+                $"Ore {p.ResourceCount(ResourceType.Ore)}";
+            if (showBread) hand += $"   Bread {p.Bread}";
+            return hand;
+        }
 
         private string FormatPoints(TurnController turn)
         {

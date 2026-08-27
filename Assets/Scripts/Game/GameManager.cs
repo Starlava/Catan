@@ -29,6 +29,8 @@ namespace Catan.Game
         public Color[] PlayerColors;
         /// <summary>World spacing of the board; used to place the graph's vertices/edges. Set by the bootstrap.</summary>
         public float HexSize = 1f;
+        /// <summary>Enable the knight-military expansion. Set by the bootstrap from CatanConfig.</summary>
+        public bool KnightsExpansion;
 
         public IReadOnlyList<Player> Players => _players;
         public BoardData Board { get; private set; }
@@ -78,7 +80,7 @@ namespace Catan.Game
         {
             if (Setup.Complete && Turn == null)
             {
-                Turn = new TurnController(_players, Board, Graph, _rng);
+                Turn = new TurnController(_players, Board, Graph, _rng, KnightsExpansion);
                 Turn.Changed += () => StateChanged?.Invoke();
                 Turn.Message += m => { Debug.Log("[Catan] " + m); Message?.Invoke(m); };
                 Turn.Begin();

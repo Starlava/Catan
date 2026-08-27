@@ -24,12 +24,15 @@ namespace Catan.Core
         Desert,   // nothing (robber starts here)
     }
 
-    /// <summary>What occupies a board corner.</summary>
+    /// <summary>What occupies a board corner. Specializations (knights expansion) replace the city upgrade.</summary>
     public enum Building
     {
         None,
         Settlement,
-        City,
+        City,       // 2 VP, double yield, garrisons 2
+        Outpost,    // 1 VP, garrisons 3 free knights, robber can't touch adjacent hexes
+        Bakery,     // 1 VP, converts wheat → bread
+        Blacksmith, // 1 VP, arms stationed knights
     }
 
     /// <summary>The five base-game development cards.</summary>

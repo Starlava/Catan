@@ -23,7 +23,7 @@ namespace Catan.Game
         public int LastRoll => LastDie1 + LastDie2;
         public bool HasRolled { get; private set; }
 
-        public enum BuildMode { None, Road, Settlement, City }
+        public enum BuildMode { None, Road, Settlement, City, Outpost, Bakery, Blacksmith, RecruitKnight }
         /// <summary>Which build the player is currently placing (highlights valid spots).</summary>
         public BuildMode Build { get; private set; } = BuildMode.None;
 
@@ -41,6 +41,9 @@ namespace Catan.Game
         /// <summary>A played dev card is waiting on a resource pick (the UI shows a picker); card isn't consumed yet.</summary>
         public DevChoice PendingDevChoice { get; private set; } = DevChoice.None;
 
+        /// <summary>Knight-military system; null unless the expansion is enabled.</summary>
+        public KnightSystem Knights { get; private set; }
+
         public Player CurrentPlayer => _players[CurrentPlayerId];
 
         /// <summary>Raised whenever the phase or current player changes.</summary>
@@ -57,13 +60,16 @@ namespace Catan.Game
         private readonly System.Random _rng;
         private readonly List<DevCardType> _devDeck = new();
         private bool _playedDevThisTurn;
+        private readonly bool _knightsExpansion;
 
-        public TurnController(IReadOnlyList<Player> players, BoardData board, BoardGraph graph, System.Random rng)
+        public TurnController(IReadOnlyList<Player> players, BoardData board, BoardGraph graph, System.Random rng,
+            bool knightsExpansion = false)
         {
             _players = players;
             _board = board;
             _graph = graph;
             _rng = rng;
+            _knightsExpansion = knightsExpansion;
         }
 
         public void Begin()
@@ -71,6 +77,7 @@ namespace Catan.Game
             CurrentPlayerId = 0;
             RoundNumber = 1;
             BuildDevDeck();
+            if (_knightsExpansion) Knights = new KnightSystem(_players, _graph);
             StartTurn();
         }
 
@@ -96,8 +103,11 @@ namespace Catan.Game
             Build = BuildMode.None;
             FreeRoads = 0;
             _playedDevThisTurn = false;
+            _bakeryUsedThisTurn = false;
             PendingDevChoice = DevChoice.None;
             foreach (var card in CurrentPlayer.DevCards) card.Playable = true; // cards bought on prior turns unlock
+            Knights?.ResetMovement(CurrentPlayerId);
+            if (Knights != null) DoUpkeep(CurrentPlayer);
             Phase = TurnPhase.AwaitRoll;
             Changed?.Invoke();
         }
@@ -131,12 +141,23 @@ namespace Catan.Game
             foreach (var v in _graph.Vertices)
             {
                 if (v.OwnerId < 0) continue;
+                // An enemy knight occupying the building collects its production instead of the owner.
+                int recipient = v.OwnerId;
+                if (Knights != null)
+                {
+                    var occK = Knights.OccupierKnight(v);
+                    if (occK != null)
+                    {
+                        if (!occK.Fed) continue;      // an unfed occupier collects nothing (nor does the owner)
+                        recipient = occK.OwnerId;
+                    }
+                }
                 int amount = v.Building == Building.City ? 2 : 1;
                 foreach (var tile in v.Tiles)
                 {
                     if (tile.Number != total || tile.HasRobber || tile.Resource == ResourceType.None) continue;
-                    _players[v.OwnerId].AddResource(tile.Resource, amount);
-                    gained[v.OwnerId] = (gained.TryGetValue(v.OwnerId, out var g) ? g : 0) + amount;
+                    _players[recipient].AddResource(tile.Resource, amount);
+                    gained[recipient] = (gained.TryGetValue(recipient, out var g) ? g : 0) + amount;
                 }
             }
 
@@ -157,9 +178,11 @@ namespace Catan.Game
             }
         }
 
+        public bool RobberBlocked(HexTile tile) => Knights != null && Knights.IsRobberImmune(tile);
+
         public bool MoveRobber(HexTile tile)
         {
-            if (Phase != TurnPhase.AwaitRobberMove || tile == null || tile.HasRobber) return false;
+            if (Phase != TurnPhase.AwaitRobberMove || tile == null || tile.HasRobber || RobberBlocked(tile)) return false;
 
             foreach (var t in _board.Tiles) t.HasRobber = false;
             tile.HasRobber = true;
@@ -253,10 +276,51 @@ namespace Catan.Game
             Phase == TurnPhase.AwaitEndTurn && Winner < 0 && v != null && v.IsEmpty
             && DistanceOk(v) && TouchesOwnRoad(v, CurrentPlayerId) && CanAfford(CurrentPlayer, SettlementCost);
 
-        public bool CanBuildCity(Vertex v) =>
+        public bool CanBuildCity(Vertex v) => CanBuildSpecialization(v, Building.City);
+
+        /// <summary>Upgrade a settlement to a City (base) or a specialization (expansion only). All cost a city.</summary>
+        public bool CanBuildSpecialization(Vertex v, Building type) =>
             Phase == TurnPhase.AwaitEndTurn && Winner < 0 && v != null
             && v.OwnerId == CurrentPlayerId && v.Building == Building.Settlement
-            && CanAfford(CurrentPlayer, CityCost);
+            && CanAfford(CurrentPlayer, CityCost)
+            && (type == Building.City || Knights != null); // Outpost/Bakery/Blacksmith need the expansion
+
+        public bool TryBuildSpecialization(Vertex v, Building type)
+        {
+            if (!CanBuildSpecialization(v, type)) return false;
+            Pay(CurrentPlayer, CityCost);
+            v.Building = type;
+            if (type == Building.Outpost && Knights != null)
+                for (int i = 0; i < 3; i++) Knights.Recruit(CurrentPlayerId, v); // free garrison
+            Build = BuildMode.None;
+            Message?.Invoke($"{CurrentPlayer.Name} built a {type}");
+            CheckWin();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>Dispatch a vertex build/recruit by the current build mode (used by the board interaction).</summary>
+        public bool CanBuildInMode(Vertex v, BuildMode mode) => mode switch
+        {
+            BuildMode.Settlement => CanBuildSettlement(v),
+            BuildMode.City => CanBuildSpecialization(v, Building.City),
+            BuildMode.Outpost => CanBuildSpecialization(v, Building.Outpost),
+            BuildMode.Bakery => CanBuildSpecialization(v, Building.Bakery),
+            BuildMode.Blacksmith => CanBuildSpecialization(v, Building.Blacksmith),
+            BuildMode.RecruitKnight => CanRecruitKnight(v),
+            _ => false,
+        };
+
+        public bool TryBuildInMode(Vertex v, BuildMode mode) => mode switch
+        {
+            BuildMode.Settlement => TryBuildSettlement(v),
+            BuildMode.City => TryBuildSpecialization(v, Building.City),
+            BuildMode.Outpost => TryBuildSpecialization(v, Building.Outpost),
+            BuildMode.Bakery => TryBuildSpecialization(v, Building.Bakery),
+            BuildMode.Blacksmith => TryBuildSpecialization(v, Building.Blacksmith),
+            BuildMode.RecruitKnight => TryRecruitKnight(v),
+            _ => false,
+        };
 
         public bool TryBuildRoad(Edge e)
         {
@@ -283,17 +347,7 @@ namespace Catan.Game
             return true;
         }
 
-        public bool TryBuildCity(Vertex v)
-        {
-            if (!CanBuildCity(v)) return false;
-            Pay(CurrentPlayer, CityCost);
-            v.Building = Building.City;
-            Build = BuildMode.None;
-            Message?.Invoke($"{CurrentPlayer.Name} upgraded to a city");
-            CheckWin();
-            Changed?.Invoke();
-            return true;
-        }
+        public bool TryBuildCity(Vertex v) => TryBuildSpecialization(v, Building.City);
 
         private static bool DistanceOk(Vertex v)
         {
@@ -470,6 +524,117 @@ namespace Catan.Game
                 if (LargestArmyPlayer != CurrentPlayerId) Message?.Invoke($"{me.Name} takes Largest Army (+2)");
                 LargestArmyPlayer = CurrentPlayerId;
             }
+        }
+
+        // ---- Knights expansion ----
+
+        private static readonly int[] KnightCost = Cost((ResourceType.Brick, 1), (ResourceType.Wool, 1));
+        private static readonly int[] ArmCost = Cost((ResourceType.Ore, 1));
+        public bool CanAffordKnight => Knights != null && CanAfford(CurrentPlayer, KnightCost);
+
+        private bool _bakeryUsedThisTurn;
+
+        private bool Owns(Building type) =>
+            System.Linq.Enumerable.Any(_graph.Vertices, v => v.Building == type && v.OwnerId == CurrentPlayerId);
+
+        // Bakery: convert 1 wheat -> 2 bread, once per turn.
+        public bool CanUseBakery =>
+            Knights != null && Phase == TurnPhase.AwaitEndTurn && Winner < 0 && !_bakeryUsedThisTurn
+            && Owns(Building.Bakery) && CurrentPlayer.ResourceCount(ResourceType.Grain) >= 1;
+
+        public bool TryUseBakery()
+        {
+            if (!CanUseBakery) return false;
+            CurrentPlayer.AddResource(ResourceType.Grain, -1);
+            CurrentPlayer.Bread += 2;
+            _bakeryUsedThisTurn = true;
+            Message?.Invoke($"{CurrentPlayer.Name} baked 2 bread");
+            Changed?.Invoke();
+            return true;
+        }
+
+        // Blacksmith: arm a stationed knight (strength 2) for 1 ore.
+        private Knight ArmableKnight()
+        {
+            if (Knights == null) return null;
+            foreach (var k in Knights.Knights)
+                if (k.OwnerId == CurrentPlayerId && !k.Armed
+                    && k.Location.Building == Building.Blacksmith && k.Location.OwnerId == CurrentPlayerId)
+                    return k;
+            return null;
+        }
+
+        public bool CanArmKnight =>
+            Knights != null && Phase == TurnPhase.AwaitEndTurn && Winner < 0
+            && CanAfford(CurrentPlayer, ArmCost) && ArmableKnight() != null;
+
+        public bool TryArmKnight()
+        {
+            if (!CanArmKnight) return false;
+            Pay(CurrentPlayer, ArmCost);
+            ArmableKnight().Armed = true;
+            Message?.Invoke($"{CurrentPlayer.Name} armed a knight (strength 2)");
+            Changed?.Invoke();
+            return true;
+        }
+
+        public bool CanRecruitKnight(Vertex v) =>
+            Knights != null && Phase == TurnPhase.AwaitEndTurn && Winner < 0
+            && CanAfford(CurrentPlayer, KnightCost) && Knights.CanRecruit(CurrentPlayerId, v);
+
+        public bool TryRecruitKnight(Vertex v)
+        {
+            if (!CanRecruitKnight(v)) return false;
+            Pay(CurrentPlayer, KnightCost);
+            Knights.Recruit(CurrentPlayerId, v);
+            Build = BuildMode.None;
+            Message?.Invoke($"{CurrentPlayer.Name} recruited a knight");
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Feed the player's army at the start of their turn: 1 bread or 1 wheat per knight (bread first,
+        /// to spare wheat). Unfed knights collect no occupation income and disband after 3 missed upkeeps.
+        /// </summary>
+        private void DoUpkeep(Player p)
+        {
+            var army = Knights.KnightsOf(p.Id);
+            if (army.Count == 0) return;
+
+            var disband = new List<Knight>();
+            int fed = 0;
+            foreach (var k in army)
+            {
+                if (p.Bread > 0) { p.Bread--; k.Fed = true; k.TurnsUnfed = 0; fed++; }
+                else if (p.ResourceCount(ResourceType.Grain) > 0) { p.AddResource(ResourceType.Grain, -1); k.Fed = true; k.TurnsUnfed = 0; fed++; }
+                else { k.Fed = false; k.TurnsUnfed++; if (k.TurnsUnfed >= 3) disband.Add(k); }
+            }
+            foreach (var k in disband) Knights.Knights.Remove(k);
+
+            if (disband.Count > 0) Message?.Invoke($"{p.Name}'s starving army lost {disband.Count} knight(s)");
+            else if (fed < army.Count) Message?.Invoke($"{p.Name} could only feed {fed}/{army.Count} knights");
+        }
+
+        public bool CanMoveKnight(Knight k, Vertex target) =>
+            Knights != null && Phase == TurnPhase.AwaitEndTurn && Winner < 0
+            && k != null && k.OwnerId == CurrentPlayerId && Knights.CanMove(k, target);
+
+        public bool TryMoveKnight(Knight k, Vertex target)
+        {
+            if (!CanMoveKnight(k, target)) return false;
+            var army = Knights.ArmyAt(k.OwnerId, k.Location);
+            var outcome = Knights.ResolveMove(army, target);
+            Message?.Invoke(outcome switch
+            {
+                KnightSystem.CombatOutcome.Moved => $"{CurrentPlayer.Name} moved an army",
+                KnightSystem.CombatOutcome.AttackerWon => $"{CurrentPlayer.Name}'s army won the battle",
+                KnightSystem.CombatOutcome.AttackerLost => $"{CurrentPlayer.Name}'s attack was repelled",
+                KnightSystem.CombatOutcome.MutualLoss => "Both armies were destroyed",
+                _ => "",
+            });
+            Changed?.Invoke();
+            return true;
         }
 
         // ---- Scoring ----

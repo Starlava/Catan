@@ -24,6 +24,8 @@ namespace Catan.Game
         [Header("Starting resources")]
         public bool ApplyToAllPlayers = true;
         public int Lumber, Brick, Wool, Grain, Ore;
+        [Tooltip("Knights-expansion upkeep currency.")]
+        public int Bread;
 
         [Header("Starting dev cards")]
         public int Knights, VictoryPoints, RoadBuildings, YearOfPlenties, Monopolies;
@@ -109,6 +111,7 @@ namespace Catan.Game
                 p.AddResource(ResourceType.Wool, Wool);
                 p.AddResource(ResourceType.Grain, Grain);
                 p.AddResource(ResourceType.Ore, Ore);
+                p.Bread += Bread;
                 GrantDev(p, DevCardType.Knight, Knights);
                 GrantDev(p, DevCardType.VictoryPoint, VictoryPoints);
                 GrantDev(p, DevCardType.RoadBuilding, RoadBuildings);

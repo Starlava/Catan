@@ -26,6 +26,8 @@ namespace Catan.Board
         private readonly Dictionary<Vertex, GameObject> _vertexPieces = new();
         private readonly Dictionary<Vertex, Building> _vertexBuilt = new();
         private readonly Dictionary<Edge, GameObject> _edgePieces = new();
+        private readonly Dictionary<Knight, GameObject> _knightPieces = new();
+        private Knight _selectedKnight;
         private Camera _camera;
 
         [Tooltip("Debug: log which UI element swallowed a board click (helps find stray Raycast Target graphics).")]
@@ -44,7 +46,7 @@ namespace Catan.Board
             _root = new GameObject("Interaction").transform;
             _root.SetParent(transform, false);
 
-            float elev = _cfg.PieceElevation;
+            float elev = _cfg.MarkerElevation; // markers float above pieces so they highlight over buildings
 
             foreach (var v in _game.Graph.Vertices)
             {
@@ -89,6 +91,8 @@ namespace Catan.Board
             _vertexPieces.Clear();
             _vertexBuilt.Clear();
             _edgePieces.Clear();
+            _knightPieces.Clear();
+            _selectedKnight = null;
             if (_root != null) Destroy(_root.gameObject);
             _root = null;
         }
@@ -103,6 +107,17 @@ namespace Catan.Board
         {
             var setup = _game.Setup;
             var turn = _game.Turn;
+
+            // Knight move mode: highlight only the selected knight's reachable intersections.
+            if (_selectedKnight != null && turn != null && turn.Knights != null)
+            {
+                var reachable = new HashSet<Vertex>(turn.Knights.ReachableFrom(_selectedKnight));
+                foreach (var m in _vertexMarkers) m.gameObject.SetActive(reachable.Contains(m.Vertex));
+                foreach (var m in _edgeMarkers) m.gameObject.SetActive(false);
+                foreach (var m in _hexMarkers) m.gameObject.SetActive(false);
+                return;
+            }
+
             bool inSetup = setup != null && !setup.Complete;
             bool movingRobber = !inSetup && turn != null && turn.Phase == TurnController.TurnPhase.AwaitRobberMove;
             var mode = (!inSetup && turn != null && turn.Phase == TurnController.TurnPhase.AwaitEndTurn)
@@ -111,8 +126,7 @@ namespace Catan.Board
             foreach (var m in _vertexMarkers)
                 m.gameObject.SetActive(
                     (inSetup && setup.CanPlaceSettlement(m.Vertex))
-                    || (mode == TurnController.BuildMode.Settlement && turn.CanBuildSettlement(m.Vertex))
-                    || (mode == TurnController.BuildMode.City && turn.CanBuildCity(m.Vertex)));
+                    || (turn != null && turn.CanBuildInMode(m.Vertex, mode)));
 
             foreach (var m in _edgeMarkers)
                 m.gameObject.SetActive(
@@ -120,7 +134,7 @@ namespace Catan.Board
                     || (mode == TurnController.BuildMode.Road && turn.CanBuildRoad(m.Edge)));
 
             foreach (var m in _hexMarkers)
-                m.gameObject.SetActive(movingRobber && !m.Tile.HasRobber);
+                m.gameObject.SetActive(movingRobber && !m.Tile.HasRobber && !(turn != null && turn.RobberBlocked(m.Tile)));
         }
 
         private void Update()
@@ -146,11 +160,33 @@ namespace Catan.Board
 
             // Clicks just drive the game; rendering happens in SyncPieces off the resulting StateChanged.
             var vm = hit.collider.GetComponentInParent<VertexMarker>();
+
+            // Knight movement (expansion): with a knight selected, a highlighted intersection moves it.
+            if (_selectedKnight != null && vm != null)
+            {
+                if (turn != null) turn.TryMoveKnight(_selectedKnight, vm.Vertex);
+                _selectedKnight = null;
+                RefreshMarkers();
+                return;
+            }
+            var kmk = hit.collider.GetComponentInParent<KnightMarker>();
+            if (kmk != null)
+            {
+                if (turn != null && turn.Build == TurnController.BuildMode.None
+                    && turn.Phase == TurnController.TurnPhase.AwaitEndTurn
+                    && kmk.Knight.OwnerId == turn.CurrentPlayerId && !kmk.Knight.MovedThisTurn)
+                {
+                    _selectedKnight = _selectedKnight == kmk.Knight ? null : kmk.Knight; // toggle select
+                    RefreshMarkers();
+                }
+                return;
+            }
+            if (_selectedKnight != null) { _selectedKnight = null; RefreshMarkers(); return; } // click away = deselect
+
             if (vm != null)
             {
                 if (setup != null && !setup.Complete) setup.TryPlaceSettlement(vm.Vertex);
-                else if (turn != null && turn.Build == TurnController.BuildMode.Settlement) turn.TryBuildSettlement(vm.Vertex);
-                else if (turn != null && turn.Build == TurnController.BuildMode.City) turn.TryBuildCity(vm.Vertex);
+                else if (turn != null) turn.TryBuildInMode(vm.Vertex, turn.Build);
                 return;
             }
 
@@ -179,9 +215,8 @@ namespace Catan.Board
                                && _vertexPieces.TryGetValue(v, out var existing) && existing != null;
                 if (current) continue;
 
-                if (_vertexPieces.TryGetValue(v, out var old) && old != null) Destroy(old); // e.g. settlement → city
-                var prefab = v.Building == Building.City && _cfg.CityPrefab != null ? _cfg.CityPrefab : _cfg.SettlementPrefab;
-                _vertexPieces[v] = SpawnPiece(prefab, v.WorldPos, Quaternion.identity, v.OwnerId);
+                if (_vertexPieces.TryGetValue(v, out var old) && old != null) Destroy(old); // e.g. settlement → city/specialization
+                _vertexPieces[v] = SpawnPiece(_cfg.BuildingPrefab(v.Building), v.WorldPos, Quaternion.identity, v.OwnerId);
                 _vertexBuilt[v] = v.Building;
             }
 
@@ -191,6 +226,35 @@ namespace Catan.Board
                 if (_edgePieces.TryGetValue(e, out var go) && go != null) continue;
                 var rot = Quaternion.LookRotation(e.B.WorldPos - e.A.WorldPos, Vector3.up);
                 _edgePieces[e] = SpawnPiece(_cfg.RoadPrefab, e.WorldPos, rot, e.OwnerId);
+            }
+
+            // Knights (expansion) — a token per knight, spawned once then repositioned as they move/stack.
+            if (_game.Turn != null && _game.Turn.Knights != null && _cfg.KnightPrefab != null)
+            {
+                var knights = _game.Turn.Knights.Knights;
+                for (int i = 0; i < knights.Count; i++)
+                {
+                    var k = knights[i];
+                    if (!_knightPieces.TryGetValue(k, out var kg) || kg == null)
+                    {
+                        kg = SpawnPiece(_cfg.KnightPrefab, k.Location.WorldPos, Quaternion.identity, k.OwnerId);
+                        if (kg == null) continue;
+                        (kg.GetComponent<KnightMarker>() ?? kg.AddComponent<KnightMarker>()).Knight = k;
+                        _knightPieces[k] = kg;
+                    }
+                    int stack = 0;
+                    for (int j = 0; j < i; j++) if (knights[j].Location == k.Location) stack++;
+                    kg.transform.position = k.Location.WorldPos + Vector3.up * _cfg.PieceElevation + Vector3.right * (0.18f * stack);
+                }
+
+                // Remove tokens for knights that died in combat.
+                var stale = new List<Knight>();
+                foreach (var kv in _knightPieces) if (!knights.Contains(kv.Key)) stale.Add(kv.Key);
+                foreach (var dead in stale)
+                {
+                    if (_knightPieces[dead] != null) Destroy(_knightPieces[dead]);
+                    _knightPieces.Remove(dead);
+                }
             }
         }
 
