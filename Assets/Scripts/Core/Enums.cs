@@ -32,6 +32,16 @@ namespace Catan.Core
         City,
     }
 
+    /// <summary>The five base-game development cards.</summary>
+    public enum DevCardType
+    {
+        Knight,
+        VictoryPoint,
+        RoadBuilding,
+        YearOfPlenty,
+        Monopoly,
+    }
+
     /// <summary>Harbor trade type. Generic == 3:1; the rest are 2:1 for that one resource.</summary>
     public enum HarborType
     {

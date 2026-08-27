@@ -29,11 +29,13 @@ public class CardVisual : MonoBehaviour
     [SerializeField] private Transform shakeParent;
     [SerializeField] private Transform tiltParent;
     [SerializeField] private Image cardImage;
-    [Tooltip("Image that shows this card's resource art. Design this however you like on the visual prefab.")]
+    [Tooltip("Image that shows this card's art (resource or dev card). Design it however you like on the prefab.")]
     [SerializeField] private Image resourceImage;
+    [Tooltip("Optional: a Play button shown while the card is selected (dev-card fan). Leave empty on resource cards.")]
+    [SerializeField] private Button playButton;
 
-    /// <summary>Called by the Card to display its resource art.</summary>
-    public void SetResource(ResourceType type, Sprite sprite)
+    /// <summary>Called by the Card to display its art.</summary>
+    public void SetArt(Sprite sprite)
     {
         if (resourceImage == null) return;
         resourceImage.sprite = sprite;
@@ -99,6 +101,13 @@ public class CardVisual : MonoBehaviour
         parentCard.PointerUpEvent.AddListener(PointerUp);
         parentCard.SelectEvent.AddListener(Select);
 
+        // Play button (dev-card fan): pressing it asks the card to play itself. Hidden until selected.
+        if (playButton != null)
+        {
+            playButton.onClick.AddListener(() => { if (parentCard != null) parentCard.RequestPlay(); });
+            playButton.gameObject.SetActive(false);
+        }
+
         //Initialization
         initalize = true;
     }
@@ -111,6 +120,9 @@ public class CardVisual : MonoBehaviour
     void Update()
     {
         if (!initalize || parentCard == null) return;
+
+        if (playButton != null && playButton.gameObject.activeSelf != parentCard.selected)
+            playButton.gameObject.SetActive(parentCard.selected);
 
         HandPositioning();
         SmoothFollow();

@@ -1,4 +1,5 @@
 
+using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -32,16 +33,38 @@ public class Card : MonoBehaviour, IDragHandler, IBeginDragHandler, IEndDragHand
     [SerializeField] private GameObject cardVisualPrefab;
     [HideInInspector] public CardVisual cardVisual;
 
-    [Header("Resource")]
+    [Header("Card identity")]
     public ResourceType Resource;
-    private Sprite _resourceSprite;
+    public DevCardType DevCard;
+    private Sprite _art;
 
-    /// <summary>Set which resource this card represents and the art to show for it.</summary>
+    /// <summary>Raised when this card's Play button is pressed (dev-card fan only).</summary>
+    public event Action<Card> PlayRequested;
+    public void RequestPlay()
+    {
+        Debug.Log($"[Catan] Play button pressed on dev card: {DevCard}");
+        PlayRequested?.Invoke(this);
+    }
+
+    /// <summary>Show this card as a resource with the given art.</summary>
     public void SetResource(ResourceType type, Sprite sprite)
     {
         Resource = type;
-        _resourceSprite = sprite;
-        if (cardVisual != null) cardVisual.SetResource(type, sprite);
+        _art = sprite;
+        ApplyArt();
+    }
+
+    /// <summary>Show this card as a development card with the given art.</summary>
+    public void SetDevCard(DevCardType type, Sprite sprite)
+    {
+        DevCard = type;
+        _art = sprite;
+        ApplyArt();
+    }
+
+    private void ApplyArt()
+    {
+        if (cardVisual != null) cardVisual.SetArt(_art);
     }
 
     [Header("States")]
@@ -69,7 +92,7 @@ public class Card : MonoBehaviour, IDragHandler, IBeginDragHandler, IEndDragHand
         visualHandler = FindObjectOfType<VisualCardsHandler>();
         cardVisual = Instantiate(cardVisualPrefab, visualHandler ? visualHandler.transform : canvas.transform).GetComponent<CardVisual>();
         cardVisual.Initialize(this);
-        cardVisual.SetResource(Resource, _resourceSprite); // apply any resource set before the visual existed
+        ApplyArt(); // apply any art set before the visual existed
     }
 
     void Update()

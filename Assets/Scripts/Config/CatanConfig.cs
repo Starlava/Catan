@@ -57,6 +57,13 @@ namespace Catan.Config
         public Sprite BrickSprite;
         public Sprite OreSprite;
 
+        [Header("Development Card Art")]
+        public Sprite KnightSprite;
+        public Sprite VictoryPointSprite;
+        public Sprite RoadBuildingSprite;
+        public Sprite YearOfPlentySprite;
+        public Sprite MonopolySprite;
+
         [Header("Camera")]
         public float CameraHeight = 16f;
         [Range(20f, 90f)] [Tooltip("90 = straight down; lower tilts the board toward you.")]
@@ -80,6 +87,16 @@ namespace Catan.Config
             ResourceType.Grain => GrainSprite,
             ResourceType.Brick => BrickSprite,
             ResourceType.Ore => OreSprite,
+            _ => null,
+        };
+
+        public Sprite GetDevCardSprite(DevCardType type) => type switch
+        {
+            DevCardType.Knight => KnightSprite,
+            DevCardType.VictoryPoint => VictoryPointSprite,
+            DevCardType.RoadBuilding => RoadBuildingSprite,
+            DevCardType.YearOfPlenty => YearOfPlentySprite,
+            DevCardType.Monopoly => MonopolySprite,
             _ => null,
         };
 

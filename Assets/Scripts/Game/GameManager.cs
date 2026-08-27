@@ -17,7 +17,13 @@ namespace Catan.Game
         /// <summary>The single game manager for this session (hotseat). Lets loose integration glue find it.</summary>
         public static GameManager Instance { get; private set; }
 
+        /// <summary>Optional debug override for the board seed (set by DebugTools); null = random.</summary>
+        public static int? DebugSeed;
+
         private void Awake() => Instance = this;
+
+        /// <summary>Fire a UI/board refresh after external tools mutate state (e.g. DebugTools).</summary>
+        public void NotifyChanged() => StateChanged?.Invoke();
 
         /// <summary>Assigned by the bootstrap from CatanConfig; falls back to <see cref="Player.Palette"/>.</summary>
         public Color[] PlayerColors;
@@ -54,7 +60,7 @@ namespace Catan.Game
             for (int i = 0; i < playerCount; i++)
                 _players.Add(new Player(i, palette[i % palette.Length]));
 
-            Board = BoardGenerator.Generate(seed);
+            Board = BoardGenerator.Generate(seed ?? DebugSeed);
             Graph = BoardGraph.Build(Board, HexSize);
             Turn = null;
 

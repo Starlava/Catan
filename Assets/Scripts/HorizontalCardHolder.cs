@@ -62,8 +62,17 @@ public class HorizontalCardHolder : MonoBehaviour
                 cards[i].cardVisual.UpdateIndex(transform.childCount);
     }
 
-    /// <summary>Rebuild the hand: one card per resource in the list, each showing its art.</summary>
+    /// <summary>Rebuild the hand: one card per resource, each showing its art.</summary>
     public void Populate(IReadOnlyList<ResourceType> resources, Func<ResourceType, Sprite> spriteFor)
+        => PopulateInternal(resources.Count,
+            (card, i) => card.SetResource(resources[i], spriteFor != null ? spriteFor(resources[i]) : null));
+
+    /// <summary>Rebuild the hand: one card per development card, each showing its art.</summary>
+    public void PopulateDevCards(IReadOnlyList<DevCardType> devCards, Func<DevCardType, Sprite> spriteFor)
+        => PopulateInternal(devCards.Count,
+            (card, i) => card.SetDevCard(devCards[i], spriteFor != null ? spriteFor(devCards[i]) : null));
+
+    private void PopulateInternal(int count, Action<Card, int> setup)
     {
         if (rect == null) rect = GetComponent<RectTransform>();
 
@@ -72,13 +81,13 @@ public class HorizontalCardHolder : MonoBehaviour
                 if (c != null) Destroy(c.transform.parent.gameObject); // destroy the slot (and its card + visual)
 
         cards = new List<Card>();
-        for (int i = 0; i < resources.Count; i++)
+        for (int i = 0; i < count; i++)
         {
             var slot = Instantiate(slotPrefab, transform);
             var card = slot.GetComponentInChildren<Card>();
             WireCard(card);
             card.name = i.ToString();
-            card.SetResource(resources[i], spriteFor != null ? spriteFor(resources[i]) : null);
+            setup(card, i);
             cards.Add(card);
         }
 

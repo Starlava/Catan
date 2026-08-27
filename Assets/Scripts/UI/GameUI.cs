@@ -46,6 +46,17 @@ namespace Catan.UI
         public Button TradeButton;
         public TMP_Text TradeRateLabel;
 
+        [Header("Development cards")]
+        public Button BuyDevButton;
+        [Tooltip("Panel shown when a Monopoly / Year of Plenty card needs a resource pick.")]
+        public GameObject DevPickerPanel;
+        public TMP_Text DevPickerLabel;
+        public TMP_Dropdown DevPickA;
+        [Tooltip("Second pick, used only by Year of Plenty.")]
+        public TMP_Dropdown DevPickB;
+        public Button DevConfirmButton;
+        public Button DevCancelButton;
+
         private static readonly string[] ResourceNames = { "Wood", "Brick", "Wool", "Grain", "Ore" };
         private static readonly ResourceType[] ResourceOrder =
             { ResourceType.Lumber, ResourceType.Brick, ResourceType.Wool, ResourceType.Grain, ResourceType.Ore };
@@ -74,6 +85,12 @@ namespace Catan.UI
             if (GiveDropdown != null) GiveDropdown.onValueChanged.AddListener(_ => Refresh());
             if (TradeButton != null) TradeButton.onClick.AddListener(OnTrade);
 
+            if (BuyDevButton != null) BuyDevButton.onClick.AddListener(() => _game.Turn?.TryBuyDevCard());
+            PopulateResourceDropdown(DevPickA);
+            PopulateResourceDropdown(DevPickB, 1);
+            if (DevConfirmButton != null) DevConfirmButton.onClick.AddListener(OnDevConfirm);
+            if (DevCancelButton != null) DevCancelButton.onClick.AddListener(() => _game.Turn?.CancelDevChoice());
+
             _game.StateChanged += Refresh;
             _game.Message += OnMessage;
             ShowSetup();
@@ -92,6 +109,16 @@ namespace Catan.UI
         {
             if (_game.Turn == null || GiveDropdown == null || GetDropdown == null) return;
             _game.Turn.TryBankTrade(ResourceOrder[GiveDropdown.value], ResourceOrder[GetDropdown.value]);
+        }
+
+        private void OnDevConfirm()
+        {
+            var turn = _game.Turn;
+            if (turn == null || DevPickA == null) return;
+            if (turn.PendingDevChoice == TurnController.DevChoice.Monopoly)
+                turn.PlayMonopoly(ResourceOrder[DevPickA.value]);
+            else if (turn.PendingDevChoice == TurnController.DevChoice.YearOfPlenty && DevPickB != null)
+                turn.PlayYearOfPlenty(ResourceOrder[DevPickA.value], ResourceOrder[DevPickB.value]);
         }
 
         private void OnStart()
@@ -142,6 +169,17 @@ namespace Catan.UI
             if (BuildSettlementButton != null) BuildSettlementButton.interactable = endPhase && turn.CanAffordSettlement;
             if (BuildCityButton != null) BuildCityButton.interactable = endPhase && turn.CanAffordCity;
             if (TradeButton != null) TradeButton.interactable = endPhase;
+            if (BuyDevButton != null) BuyDevButton.interactable = endPhase && turn.CanBuyDevCard;
+
+            // Monopoly / Year of Plenty resource picker.
+            var pending = turn != null ? turn.PendingDevChoice : TurnController.DevChoice.None;
+            if (DevPickerPanel != null) DevPickerPanel.SetActive(pending != TurnController.DevChoice.None);
+            if (pending != TurnController.DevChoice.None)
+            {
+                bool yop = pending == TurnController.DevChoice.YearOfPlenty;
+                if (DevPickerLabel != null) DevPickerLabel.text = yop ? "Year of Plenty — pick 2" : "Monopoly — pick 1";
+                if (DevPickB != null) DevPickB.gameObject.SetActive(yop);
+            }
 
             Player p;
             string turnText, instruction;

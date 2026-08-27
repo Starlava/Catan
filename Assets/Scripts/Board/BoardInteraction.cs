@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Catan.Config;
+using Catan.Core;
 using Catan.Game;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,6 +24,8 @@ namespace Catan.Board
         private readonly List<EdgeMarker> _edgeMarkers = new();
         private readonly List<HexMarker> _hexMarkers = new();
         private readonly Dictionary<Vertex, GameObject> _vertexPieces = new();
+        private readonly Dictionary<Vertex, Building> _vertexBuilt = new();
+        private readonly Dictionary<Edge, GameObject> _edgePieces = new();
         private Camera _camera;
 
         [Tooltip("Debug: log which UI element swallowed a board click (helps find stray Raycast Target graphics).")]
@@ -73,19 +76,27 @@ namespace Catan.Board
                 _hexMarkers.Add(m);
             }
 
-            _game.StateChanged += RefreshMarkers;
-            RefreshMarkers();
+            _game.StateChanged += OnGameStateChanged;
+            OnGameStateChanged();
         }
 
         public void Clear()
         {
-            if (_game != null) _game.StateChanged -= RefreshMarkers;
+            if (_game != null) _game.StateChanged -= OnGameStateChanged;
             _vertexMarkers.Clear();
             _edgeMarkers.Clear();
             _hexMarkers.Clear();
             _vertexPieces.Clear();
+            _vertexBuilt.Clear();
+            _edgePieces.Clear();
             if (_root != null) Destroy(_root.gameObject);
             _root = null;
+        }
+
+        private void OnGameStateChanged()
+        {
+            SyncPieces();   // render settlements/cities/roads from board state (clicks and debug both)
+            RefreshMarkers();
         }
 
         private void RefreshMarkers()
@@ -133,35 +144,21 @@ namespace Catan.Board
             var setup = _game.Setup;
             var turn = _game.Turn;
 
+            // Clicks just drive the game; rendering happens in SyncPieces off the resulting StateChanged.
             var vm = hit.collider.GetComponentInParent<VertexMarker>();
             if (vm != null)
             {
-                if (setup != null && !setup.Complete)
-                {
-                    if (setup.TryPlaceSettlement(vm.Vertex)) SpawnSettlement(vm.Vertex);
-                }
-                else if (turn != null && turn.Build == TurnController.BuildMode.Settlement && turn.TryBuildSettlement(vm.Vertex))
-                {
-                    SpawnSettlement(vm.Vertex);
-                }
-                else if (turn != null && turn.Build == TurnController.BuildMode.City && turn.TryBuildCity(vm.Vertex))
-                {
-                    UpgradeToCity(vm.Vertex);
-                }
+                if (setup != null && !setup.Complete) setup.TryPlaceSettlement(vm.Vertex);
+                else if (turn != null && turn.Build == TurnController.BuildMode.Settlement) turn.TryBuildSettlement(vm.Vertex);
+                else if (turn != null && turn.Build == TurnController.BuildMode.City) turn.TryBuildCity(vm.Vertex);
                 return;
             }
 
             var em = hit.collider.GetComponentInParent<EdgeMarker>();
             if (em != null)
             {
-                if (setup != null && !setup.Complete)
-                {
-                    if (setup.TryPlaceRoad(em.Edge)) SpawnRoad(em.Edge);
-                }
-                else if (turn != null && turn.Build == TurnController.BuildMode.Road && turn.TryBuildRoad(em.Edge))
-                {
-                    SpawnRoad(em.Edge);
-                }
+                if (setup != null && !setup.Complete) setup.TryPlaceRoad(em.Edge);
+                else if (turn != null && turn.Build == TurnController.BuildMode.Road) turn.TryBuildRoad(em.Edge);
                 return;
             }
 
@@ -170,24 +167,31 @@ namespace Catan.Board
                 _boardView.MoveRobber(hm.Tile);
         }
 
-        private void SpawnSettlement(Vertex v)
+        /// <summary>Ensure every owned corner/edge shows the right piece (settlement/city/road).</summary>
+        private void SyncPieces()
         {
-            var go = SpawnPiece(_cfg.SettlementPrefab, v.WorldPos, Quaternion.identity, v.OwnerId);
-            if (go != null) _vertexPieces[v] = go;
-        }
+            if (_root == null || _game == null || _game.Graph == null) return;
 
-        private void UpgradeToCity(Vertex v)
-        {
-            if (_vertexPieces.TryGetValue(v, out var old) && old != null) Destroy(old);
-            var go = SpawnPiece(_cfg.CityPrefab != null ? _cfg.CityPrefab : _cfg.SettlementPrefab,
-                v.WorldPos, Quaternion.identity, v.OwnerId);
-            if (go != null) _vertexPieces[v] = go;
-        }
+            foreach (var v in _game.Graph.Vertices)
+            {
+                if (v.OwnerId < 0) continue;
+                bool current = _vertexBuilt.TryGetValue(v, out var built) && built == v.Building
+                               && _vertexPieces.TryGetValue(v, out var existing) && existing != null;
+                if (current) continue;
 
-        private void SpawnRoad(Edge e)
-        {
-            var rot = Quaternion.LookRotation(e.B.WorldPos - e.A.WorldPos, Vector3.up);
-            SpawnPiece(_cfg.RoadPrefab, e.WorldPos, rot, e.OwnerId);
+                if (_vertexPieces.TryGetValue(v, out var old) && old != null) Destroy(old); // e.g. settlement → city
+                var prefab = v.Building == Building.City && _cfg.CityPrefab != null ? _cfg.CityPrefab : _cfg.SettlementPrefab;
+                _vertexPieces[v] = SpawnPiece(prefab, v.WorldPos, Quaternion.identity, v.OwnerId);
+                _vertexBuilt[v] = v.Building;
+            }
+
+            foreach (var e in _game.Graph.Edges)
+            {
+                if (e.OwnerId < 0) continue;
+                if (_edgePieces.TryGetValue(e, out var go) && go != null) continue;
+                var rot = Quaternion.LookRotation(e.B.WorldPos - e.A.WorldPos, Vector3.up);
+                _edgePieces[e] = SpawnPiece(_cfg.RoadPrefab, e.WorldPos, rot, e.OwnerId);
+            }
         }
 
         private GameObject SpawnPiece(GameObject prefab, Vector3 pos, Quaternion rot, int ownerId)

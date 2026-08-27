@@ -35,6 +35,11 @@ MonoBehaviour:
   GrainSprite: {fileID: 21300000, guid: 4abe820221b117e4c8104d8b2c82da08, type: 3}
   BrickSprite: {fileID: 21300000, guid: 56f7dedd4037855408180009d90b1245, type: 3}
   OreSprite: {fileID: 21300000, guid: 24a23105fa7e0294caccfb745cf18099, type: 3}
+  KnightSprite: {fileID: 21300000, guid: 94b3f01889b558b49acd01af01945fd5, type: 3}
+  VictoryPointSprite: {fileID: 21300000, guid: 40672c0ba9137214a9955011d0390007, type: 3}
+  RoadBuildingSprite: {fileID: 21300000, guid: 56f7dedd4037855408180009d90b1245, type: 3}
+  YearOfPlentySprite: {fileID: 21300000, guid: 4abe820221b117e4c8104d8b2c82da08, type: 3}
+  MonopolySprite: {fileID: 21300000, guid: 24a23105fa7e0294caccfb745cf18099, type: 3}
   CameraHeight: 16
   CameraTilt: 50
   CameraFieldOfView: 20
